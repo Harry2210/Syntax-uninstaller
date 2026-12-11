@@ -726,29 +726,65 @@ pub async fn download_and_install_update(
         #[cfg(windows)]
         use std::os::windows::process::CommandExt;
 
-        // First attempt with built-in curl.exe
+        // First attempt with built-in curl.exe (--ssl-no-revoke prevents SChannel CRL stalls)
         let mut curl_cmd = std::process::Command::new("curl.exe");
-        curl_cmd.args(["-L", "-f", "-s", "-o", &installer_str, &download_url]);
+        curl_cmd.args([
+            "-L",
+            "-f",
+            "-s",
+            "--ssl-no-revoke",
+            "--connect-timeout",
+            "15",
+            "-o",
+            &installer_str,
+            &download_url,
+        ]);
         #[cfg(windows)]
         curl_cmd.creation_flags(0x0800_0000);
-        let curl_res = curl_cmd.output();
 
-        let mut success = match curl_res {
-            Ok(out) => {
-                out.status.success()
-                    && installer_path.exists()
-                    && std::fs::metadata(&installer_path)
-                        .map(|m| m.len() > 1024)
-                        .unwrap_or(false)
+        let mut success = false;
+        if let Ok(mut child) = curl_cmd.spawn() {
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => {
+                        success = status.success()
+                            && installer_path.exists()
+                            && std::fs::metadata(&installer_path)
+                                .map(|m| m.len() > 1024)
+                                .unwrap_or(false);
+                        break;
+                    }
+                    Ok(None) => {
+                        let bytes = std::fs::metadata(&installer_path).map(|m| m.len()).unwrap_or(0);
+                        // Smooth 35%..82% progress feedback based on ~3.5 MB typical setup size
+                        let est_pct = (35 + ((bytes as f64 / (3.5 * 1024.0 * 1024.0)) * 45.0) as u32).min(82);
+                        let mb = bytes as f64 / (1024.0 * 1024.0);
+                        let status_text = if bytes > 0 {
+                            format!("Downloading update package ({:.1} MB)...", mb)
+                        } else {
+                            "Downloading update package...".to_string()
+                        };
+                        let _ = app.emit(
+                            "app-update-progress",
+                            serde_json::json!({
+                                "percent": est_pct,
+                                "status": status_text
+                            }),
+                        );
+                        std::thread::sleep(std::time::Duration::from_millis(250));
+                    }
+                    Err(_) => break,
+                }
             }
-            Err(_) => false,
-        };
+        }
 
         if !success {
             // Fallback: PowerShell WebClient
+            let ps_url = download_url.replace('\'', "''");
+            let ps_dest = installer_str.replace('\'', "''");
             let ps_script = format!(
                 r#"$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (New-Object Net.WebClient).DownloadFile('{0}', '{1}')"#,
-                download_url, installer_str
+                ps_url, ps_dest
             );
             let mut ps_cmd = std::process::Command::new("powershell");
             ps_cmd.args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps_script]);
@@ -798,7 +834,7 @@ pub async fn download_and_install_update(
              Remove-Item -LiteralPath '{installer}' -Force; \
              $target = '{exe}'; \
              if (-not $target -or -not (Test-Path -LiteralPath $target)) {{ \
-               $target = Join-Path $env:ProgramFiles 'Syntax Uninstaller\\Syntax Uninstaller.exe'; \
+               $target = Join-Path $env:ProgramFiles 'Syntax Uninstaller\\syntax-uninstaller.exe'; \
              }}; \
              if (Test-Path -LiteralPath $target) {{ Start-Process -FilePath $target }}",
             pid = current_pid,

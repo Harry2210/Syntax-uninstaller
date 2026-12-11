@@ -28,11 +28,12 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({ isOpen, manifest
     setProgressPercent(15);
     setStatusMessage('Connecting to update server...');
 
+    let unlisten: (() => void) | null = null;
     try {
       // Listen for download & installation progress from Rust backend
       try {
         const { listen } = await import('@tauri-apps/api/event');
-        await listen<{ percent: number; status: string }>(
+        unlisten = await listen<{ percent: number; status: string }>(
           'app-update-progress',
           (event) => {
             if (event.payload?.percent) setProgressPercent(event.payload.percent);
@@ -45,6 +46,8 @@ export const AppUpdateModal: React.FC<AppUpdateModalProps> = ({ isOpen, manifest
     } catch (err: any) {
       setIsUpdating(false);
       setErrorMessage(err?.message || String(err));
+    } finally {
+      unlisten?.();
     }
   };
 

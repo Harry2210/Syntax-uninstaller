@@ -81,8 +81,9 @@ if ($builtExe) {
     Write-Host "Warning: no release executable was found to copy." -ForegroundColor DarkYellow
 }
 
-# Locate and copy NSIS setup installer if generated
-$installerCandidates = Get-ChildItem -Path (Join-Path $projectRoot "src-tauri\target\release\bundle\nsis\*setup.exe") -ErrorAction SilentlyContinue
+# Locate and copy newest NSIS setup installer if generated
+$installerCandidates = Get-ChildItem -Path (Join-Path $projectRoot "src-tauri\target\release\bundle\nsis\*setup.exe") -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending
 if ($installerCandidates) {
     $installerExe = $installerCandidates[0].FullName
     Copy-Item $installerExe (Join-Path $projectRoot "Syntax-Uninstaller-Setup.exe") -Force
