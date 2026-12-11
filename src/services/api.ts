@@ -20,6 +20,7 @@ import {
   ContextMenuItem,
   LockedFileStatus,
   SpaceReport,
+  SystemRestoreStatus,
 } from '../types';
 
 export function isTauriRuntime(): boolean {
@@ -351,45 +352,115 @@ export const api = {
   },
 
   async uninstallWindowsApp(packageFullName: string): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri<void>('uninstall_windows_app', { packageFullName });
-    } catch {
-      await new Promise(r => setTimeout(r, 1200));
+      return;
     }
+    if (!IS_DEV) throw new Error('Windows App removal requires the desktop app.');
+    await new Promise((r) => setTimeout(r, 800));
   },
 
-  async runUninstaller(cmd: string, quiet: boolean): Promise<number> {
-    try {
-      return await invokeTauri<number>('run_uninstaller', { cmd, quiet });
-    } catch {
-      await new Promise(r => setTimeout(r, 1500));
-      return 0;
+  async runUninstaller(cmd: string, quiet: boolean, automateUi?: boolean): Promise<number> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<number>('run_uninstaller', {
+        cmd,
+        quiet,
+        automateUi: automateUi ?? quiet,
+      });
     }
+    if (!IS_DEV) throw new Error('Uninstaller execution requires the desktop app.');
+    await new Promise((r) => setTimeout(r, 1000));
+    return 0;
+  },
+
+  async getSystemRestoreStatus(): Promise<SystemRestoreStatus> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<SystemRestoreStatus>('get_system_restore_status');
+    }
+    return {
+      enabled: true,
+      system_drive: 'C:',
+      protection_status: 'Active (Preview)',
+      message: 'Windows System Protection preview mode.',
+    };
+  },
+
+  async setSystemRestoreEnabled(enabled: boolean, drive?: string): Promise<SystemRestoreStatus> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<SystemRestoreStatus>('set_system_restore_enabled', {
+        enabled,
+        drive: drive ?? null,
+      });
+    }
+    if (!IS_DEV) throw new Error('System Protection configuration requires the desktop app.');
+    return {
+      enabled,
+      system_drive: drive || 'C:',
+      protection_status: enabled ? 'Active' : 'Off',
+      message: enabled
+        ? 'Windows System Protection turned ON (preview).'
+        : 'Windows System Protection turned OFF (preview).',
+    };
+  },
+
+  async scanProgramFilesOrphans(): Promise<LeftoverItem[]> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<LeftoverItem[]>('scan_program_files_orphans');
+    }
+    if (!IS_DEV) return [];
+    return [
+      {
+        id: 'orphan-1',
+        path: 'C:\\Program Files\\LegacyOldApp',
+        item_type: 'Folder',
+        scan_level: 'Moderate',
+        confidence: 0.91,
+        size_bytes: 1843200,
+        reason: 'Orphaned empty/residual Program Files directory with no matching installed app',
+        is_shared: false,
+        eligible_for_deletion: true,
+        selected: true,
+      },
+    ];
+  },
+
+  async getWindowsOptionalFeatures(): Promise<InstalledApp[]> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<InstalledApp[]>('get_windows_optional_features');
+    }
+    return [];
+  },
+
+  async verifyAppCertificate(installLocation: string, uninstallString: string): Promise<string | null> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<string | null>('verify_app_certificate', {
+        installLocation,
+        uninstallString,
+      });
+    }
+    return null;
   },
 
   async checkAppProcesses(appName: string, installDir: string): Promise<any[]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<any[]>('check_app_processes', { appName, installDir });
-    } catch {
-      return [];
     }
+    return [];
   },
 
   async killAppProcess(pid: number): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri<void>('kill_app_process', { pid });
-    } catch {
-      // preview fallback
     }
   },
 
   async createRestorePoint(description: string): Promise<string> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<string>('create_restore_point', { description });
-    } catch {
-      await new Promise(r => setTimeout(r, 800));
-      return 'System Restore Point created successfully';
     }
+    if (!IS_DEV) throw new Error('System Restore Point requires the desktop app.');
+    await new Promise((r) => setTimeout(r, 600));
+    return 'System Restore Point created successfully (preview)';
   },
 
   async scanLeftovers(appName: string, publisher: string, installLocation: string, scanLevel: string): Promise<LeftoverItem[]> {
@@ -470,16 +541,15 @@ export const api = {
   },
 
   async removeLeftovers(items: LeftoverItem[]): Promise<[number, number, string[]]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<[number, number, string[]]>('remove_leftovers', { items });
-    } catch {
-      if (!IS_DEV) {
-        return [0, 0, ['Leftover removal is unavailable: the native engine did not respond.']];
-      }
-      const count = items.filter(i => i.selected).length;
-      const bytes = items.filter(i => i.selected).reduce((acc, i) => acc + i.size_bytes, 0);
-      return [count, bytes, []];
     }
+    if (!IS_DEV) {
+      return [0, 0, ['Leftover removal is unavailable: the native engine did not respond.']];
+    }
+    const count = items.filter((i) => i.selected).length;
+    const bytes = items.filter((i) => i.selected).reduce((acc, i) => acc + i.size_bytes, 0);
+    return [count, bytes, []];
   },
 
   async getStartupItems(): Promise<StartupItem[]> {
@@ -543,51 +613,66 @@ export const api = {
   },
 
   async getServices(): Promise<WinService[]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<WinService[]>('get_services');
-    } catch {
-      if (!IS_DEV) return [];
-      // Development-only sample data
-      return [
-        { name: "wuauserv", display_name: "Windows Update", status: "Running", start_type: "Manual" },
-        { name: "Spooler", display_name: "Print Spooler", status: "Running", start_type: "Automatic" },
-        { name: "SysMain", display_name: "SysMain", status: "Running", start_type: "Automatic" },
-        { name: "DiagTrack", display_name: "Connected User Experiences and Telemetry", status: "Running", start_type: "Automatic" },
-        { name: "WSearch", display_name: "Windows Search", status: "Running", start_type: "Automatic" },
-        { name: "BITS", display_name: "Background Intelligent Transfer Service", status: "Running", start_type: "Manual" },
-        { name: "Themes", display_name: "Themes", status: "Running", start_type: "Automatic" },
-      ];
     }
+    const bridged = await devBridge<WinService[]>('/api/services');
+    if (Array.isArray(bridged)) return bridged;
+    if (!IS_DEV) return [];
+    return [
+      { name: "wuauserv", display_name: "Windows Update", status: "Running", start_type: "Manual" },
+      { name: "Spooler", display_name: "Print Spooler", status: "Running", start_type: "Automatic" },
+      { name: "SysMain", display_name: "SysMain", status: "Running", start_type: "Automatic" },
+      { name: "DiagTrack", display_name: "Connected User Experiences and Telemetry", status: "Running", start_type: "Automatic" },
+    ];
   },
 
   async manageService(serviceName: string, action: string): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri<void>('manage_service', { serviceName, action });
-    } catch {
-      // preview
+      return;
+    }
+    if (IS_DEV) {
+      const res = await fetch('/api/manage-service', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serviceName, action }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to manage service' }));
+        throw new Error(err.error || 'Failed to manage service');
+      }
     }
   },
 
   async getScheduledTasks(): Promise<ScheduledTaskItem[]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<ScheduledTaskItem[]>('get_scheduled_tasks');
-    } catch {
-      if (!IS_DEV) return [];
-      // Development-only sample data
-      return [
-        { name: "GoogleUpdateTaskMachineUA", path: "\\GoogleUpdateTaskMachineUA", state: "Ready", author: "Google LLC" },
-        { name: "Adobe Acrobat Update Task", path: "\\Adobe Acrobat Update Task", state: "Ready", author: "Adobe Systems" },
-        { name: "OneDrive Standalone Update Task", path: "\\OneDrive Standalone Update Task", state: "Ready", author: "Microsoft Corporation" },
-        { name: "MicrosoftEdgeUpdateTaskMachineCore", path: "\\MicrosoftEdgeUpdateTaskMachineCore", state: "Ready", author: "Microsoft Corporation" },
-      ];
     }
+    const bridged = await devBridge<ScheduledTaskItem[]>('/api/scheduled-tasks');
+    if (Array.isArray(bridged)) return bridged;
+    if (!IS_DEV) return [];
+    return [
+      { name: "GoogleUpdateTaskMachineUA", path: "\\", state: "Ready", author: "Google LLC" },
+      { name: "OneDrive Standalone Update Task", path: "\\", state: "Ready", author: "Microsoft Corporation" },
+    ];
   },
 
-  async toggleTask(taskName: string, enable: boolean): Promise<void> {
-    try {
-      await invokeTauri<void>('toggle_task', { taskName, enable });
-    } catch {
-      // preview
+  async toggleTask(taskName: string, enable: boolean, taskPath?: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await invokeTauri<void>('toggle_task', { taskName, enable, taskPath: taskPath || null });
+      return;
+    }
+    if (IS_DEV) {
+      const res = await fetch('/api/toggle-task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskName, enable, taskPath }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to toggle task' }));
+        throw new Error(err.error || 'Failed to toggle task');
+      }
     }
   },
 
@@ -604,10 +689,20 @@ export const api = {
   },
 
   async terminateProcess(pid: number): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri<void>('terminate_process', { pid });
-    } catch {
-      // preview
+      return;
+    }
+    if (IS_DEV) {
+      const res = await fetch('/api/terminate-process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pid }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to terminate process' }));
+        throw new Error(err.error || 'Failed to terminate process');
+      }
     }
   },
 
@@ -732,19 +827,41 @@ export const api = {
   },
 
   async cleanFiles(filePaths: string[]): Promise<[number, number, string[]]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<[number, number, string[]]>('clean_files', { filePaths });
-    } catch {
-      return [filePaths.length || 18, 480000000, []];
     }
+    if (IS_DEV) {
+      const res = await fetch('/api/clean-files', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filePaths }),
+      });
+      if (res.ok) {
+        return (await res.json()) as [number, number, string[]];
+      }
+    }
+    return [0, 0, ['Cleaning is unavailable outside the desktop app.']];
   },
 
   async secureShredFiles(filePaths: string[], passes: number): Promise<[number, number, string[]]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<[number, number, string[]]>('secure_delete_files', { filePaths, passes });
-    } catch {
-      return [filePaths.length, 1024 * 1024 * 5, []];
     }
+    if (!IS_DEV) {
+      return [0, 0, ['File shredding is unavailable outside the desktop app.']];
+    }
+    return [filePaths.length, 0, []];
+  },
+
+  async sanitizeFreeSpace(drive: string, method: 'single' | 'dod'): Promise<string> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<string>('sanitize_free_space', { drive, method });
+    }
+    if (!IS_DEV) {
+      throw new Error('Free space sanitization requires the desktop app.');
+    }
+    await new Promise((r) => setTimeout(r, 1200));
+    return `Free space sanitization completed on ${drive} (preview mode)`;
   },
 
   async getWindowsTools(): Promise<WinTool[]> {
@@ -813,26 +930,38 @@ export const api = {
   },
 
   async backupRegistryKey(regKeyPath: string, targetName: string): Promise<BackupRecord> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<BackupRecord>('backup_registry_key', { regKeyPath, targetName });
-    } catch {
-      return {
-        id: 'bkp-' + Date.now(),
-        backup_type: 'Registry',
-        target_name: targetName,
-        file_path: `C:\\Users\\User\\AppData\\Local\\SyntaxUninstaller\\Backups\\${targetName}.reg`,
-        size_bytes: 14200,
-        created_at: new Date().toISOString(),
-        notes: `Backup of ${regKeyPath}`,
-      };
     }
+    return {
+      id: 'bkp-' + Date.now(),
+      backup_type: 'Registry',
+      target_name: targetName,
+      file_path: `%LOCALAPPDATA%\\SyntaxUninstaller\\Backups\\${targetName}.reg`,
+      size_bytes: 14200,
+      created_at: new Date().toISOString(),
+      notes: `Backup of ${regKeyPath}`,
+    };
   },
 
   async restoreRegistryBackup(filePath: string): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri<void>('restore_registry_backup', { filePath });
-    } catch {
-      await new Promise(r => setTimeout(r, 600));
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 600));
+  },
+
+  async listBackups(): Promise<BackupRecord[]> {
+    if (isTauriRuntime()) {
+      return await invokeTauri<BackupRecord[]>('list_backups');
+    }
+    return [];
+  },
+
+  async deleteBackup(filePath: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await invokeTauri<void>('delete_backup', { filePath });
     }
   },
 
@@ -941,82 +1070,52 @@ export const api = {
   // --- NEW NEXT-GEN POWERSUITE APIS ---
 
   async getDebloatItems(): Promise<DebloatItem[]> {
+    if (isTauriRuntime()) {
+      // Trust live Windows Registry & Service state returned by the native backend.
+      const items = await invokeTauri<DebloatItem[]>('get_debloat_items');
+      return DEFAULT_DEBLOAT_CATALOG.map((catItem) => {
+        const backendItem = items.find((b) => b.id === catItem.id);
+        return backendItem
+          ? { ...catItem, is_shielded: backendItem.is_shielded }
+          : catItem;
+      });
+    }
+
+    const bridged = await devBridge<DebloatItem[]>('/api/debloat-items');
+    if (Array.isArray(bridged) && bridged.length > 0) {
+      return DEFAULT_DEBLOAT_CATALOG.map((catItem) => {
+        const backendItem = bridged.find((b) => b.id === catItem.id);
+        return backendItem ? { ...catItem, is_shielded: backendItem.is_shielded } : catItem;
+      });
+    }
+
     const storedStateStr = typeof localStorage !== 'undefined' ? localStorage.getItem('syntax_debloat_states') : null;
     const storedStates: Record<string, boolean> = storedStateStr ? JSON.parse(storedStateStr) : {};
-
-    let items: DebloatItem[] = [];
-    try {
-      items = await invokeTauri<DebloatItem[]>('get_debloat_items');
-    } catch {
-      items = [];
-    }
-
-    // Query active Windows services if available to check real-time service status
-    let services: WinService[] = [];
-    try {
-      services = await this.getServices();
-    } catch {
-      services = [];
-    }
-
-    return DEFAULT_DEBLOAT_CATALOG.map((catItem) => {
-      // 1. User's explicit choice in localStorage ALWAYS takes first precedence
-      if (storedStates[catItem.id] !== undefined) {
-        return {
-          ...catItem,
-          is_shielded: storedStates[catItem.id],
-        };
-      }
-
-      // 2. Otherwise, check if backend returned a status for this item
-      const backendItem = items.find((b) => b.id === catItem.id);
-      if (backendItem) {
-        return {
-          ...catItem,
-          is_shielded: backendItem.is_shielded,
-        };
-      }
-
-      // 3. Check live service status if this is a Windows service
-      if (catItem.service_name && services.length > 0) {
-        const svc = services.find((s) => s.name.toLowerCase() === catItem.service_name!.toLowerCase());
-        if (svc) {
-          const isServiceDisabled = svc.start_type === 'Disabled';
-          return {
-            ...catItem,
-            is_shielded: isServiceDisabled,
-          };
-        }
-      }
-
-      return catItem;
-    });
+    return DEFAULT_DEBLOAT_CATALOG.map((catItem) =>
+      storedStates[catItem.id] !== undefined
+        ? { ...catItem, is_shielded: storedStates[catItem.id] }
+        : catItem
+    );
   },
 
   async setDebloatItem(id: string, enableShield: boolean): Promise<void> {
-    const item = DEFAULT_DEBLOAT_CATALOG.find((i) => i.id === id);
-
-    // 1. Attempt backend set_debloat_item first so real system changes take effect
     if (isTauriRuntime()) {
       await invokeTauri('set_debloat_item', { id, enableShield });
+      return;
+    }
 
-      // If it is a Windows service, also manage the service lifecycle directly
-      if (item?.service_name) {
-        try {
-          if (enableShield) {
-            await this.manageService(item.service_name, 'disable');
-            await this.manageService(item.service_name, 'stop');
-          } else {
-            await this.manageService(item.service_name, 'manual');
-            await this.manageService(item.service_name, 'start');
-          }
-        } catch (err) {
-          console.warn('Direct service management notice:', err);
-        }
+    if (IS_DEV) {
+      const res = await fetch('/api/set-debloat-item', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, enableShield }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to apply debloat rule' }));
+        throw new Error(err.error || 'Failed to apply debloat rule');
       }
     }
 
-    // 2. Save confirmed state to localStorage so user's intent is ALWAYS preserved across restarts
     if (typeof localStorage !== 'undefined') {
       try {
         const stored = localStorage.getItem('syntax_debloat_states');
@@ -1028,23 +1127,21 @@ export const api = {
   },
 
   async applyRecommendedDebloat(): Promise<number> {
-    let count = 0;
-    try {
-      count = await invokeTauri<number>('apply_recommended_debloat');
-    } catch {}
+    if (isTauriRuntime()) {
+      return await invokeTauri<number>('apply_recommended_debloat');
+    }
 
     const recommendedItems = DEFAULT_DEBLOAT_CATALOG.filter((i) => i.recommended);
     for (const item of recommendedItems) {
       await this.setDebloatItem(item.id, true);
     }
-    return Math.max(count, recommendedItems.length);
+    return recommendedItems.length;
   },
 
   async restoreWindowsDefaults(): Promise<number> {
-    let count = 0;
-    try {
-      count = await invokeTauri<number>('restore_windows_defaults');
-    } catch {}
+    if (isTauriRuntime()) {
+      return await invokeTauri<number>('restore_windows_defaults');
+    }
 
     const resetStates: Record<string, boolean> = {};
     for (const item of DEFAULT_DEBLOAT_CATALOG) {
@@ -1054,7 +1151,7 @@ export const api = {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('syntax_debloat_states', JSON.stringify(resetStates));
     }
-    return Math.max(count, DEFAULT_DEBLOAT_CATALOG.length);
+    return DEFAULT_DEBLOAT_CATALOG.length;
   },
 
   async windowMinimize(): Promise<void> {
@@ -1270,94 +1367,82 @@ export const api = {
   },
 
   async toggleContextMenuItem(registryPath: string, enable: boolean): Promise<string> {
-    try {
+    if (isTauriRuntime()) {
       const res = await invokeTauri<string>('toggle_context_menu_item', { registryPath, enable });
       return res || registryPath;
-    } catch {
-      return registryPath;
     }
+    return registryPath;
   },
 
   async deleteContextMenuItem(registryPath: string): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri('delete_context_menu_item', { registryPath });
-    } catch {}
+    }
   },
 
   async inspectLockedPath(pathStr: string): Promise<LockedFileStatus> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<LockedFileStatus>('inspect_locked_path', { pathStr });
-    } catch {
-      if (!IS_DEV) {
-        // Do not fabricate a lock or a locking process for a path we could not inspect.
-        return {
-          path: pathStr,
-          exists: false,
-          is_locked: false,
-          is_scheduled_reboot: false,
-          locking_processes: [],
-        };
-      }
+    }
+    if (!IS_DEV) {
       return {
         path: pathStr,
-        exists: true,
-        is_locked: true,
+        exists: false,
+        is_locked: false,
         is_scheduled_reboot: false,
-        locking_processes: [
-          {
-            pid: 14280,
-            name: 'chrome.exe',
-            exe_path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-          },
-        ],
+        locking_processes: [],
       };
     }
+    return {
+      path: pathStr,
+      exists: true,
+      is_locked: false,
+      is_scheduled_reboot: false,
+      locking_processes: [],
+    };
   },
 
   async unlockAndDelete(pathStr: string): Promise<string> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<string>('unlock_and_delete', { pathStr });
-    } catch {
-      return `File or folder '${pathStr}' unlocked and eliminated successfully`;
     }
+    if (!IS_DEV) throw new Error('File unlocker requires the desktop app.');
+    return `File or folder '${pathStr}' unlocked and eliminated successfully (preview)`;
   },
 
   async scheduleRebootDeletion(pathStr: string): Promise<string> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<string>('schedule_reboot_deletion', { pathStr });
-    } catch {
-      return `Scheduled '${pathStr}' for kernel-level eradication on next reboot.`;
     }
+    if (!IS_DEV) throw new Error('Reboot deletion requires the desktop app.');
+    return `Scheduled '${pathStr}' for kernel-level eradication on next reboot (preview).`;
   },
 
   async getPendingRebootDeletions(): Promise<string[]> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<string[]>('get_pending_reboot_deletions');
-    } catch {
-      return ['C:\\Windows\\Temp\\~updater_staged_lock.tmp'];
     }
+    return [];
   },
 
   async clearPendingRebootDeletions(): Promise<void> {
-    try {
+    if (isTauriRuntime()) {
       await invokeTauri('clear_pending_reboot_deletions');
-    } catch {}
+    }
   },
 
   async generateAuditHtml(): Promise<string> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<string>('generate_audit_html');
-    } catch {
-      return '<html><body><h1>Syntax Uninstaller Audit Report</h1><p>Generated Diagnostic Report</p></body></html>';
     }
+    return '<html><body><h1>Syntax Uninstaller Audit Report</h1><p>Generated Diagnostic Report</p></body></html>';
   },
 
   async exportAuditReport(destPath: string): Promise<string> {
-    try {
+    if (isTauriRuntime()) {
       return await invokeTauri<string>('export_audit_report', { destPath });
-    } catch {
-      return `Audit report successfully written to ${destPath}`;
     }
+    return `Audit report successfully written to ${destPath}`;
   },
 
   /**

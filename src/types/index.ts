@@ -349,3 +349,10 @@ export interface SpaceScanProgress {
   current_path: string;
   elapsed_ms: number;
 }
+
+export interface SystemRestoreStatus {
+  enabled: boolean;
+  system_drive: string;
+  protection_status: string;
+  message: string;
+}

@@ -247,13 +247,8 @@ fn scan_reg_run(
     if let Ok(key) = root.open_subkey_with_flags(subpath, KEY_READ) {
         for (name, val) in key.enum_values().filter_map(|x| x.ok()) {
             let cmd = val.to_string();
-            let clean_cmd = cmd
-                .trim_matches('"')
-                .split(".exe")
-                .next()
-                .map(|s| format!("{}.exe", s))
-                .unwrap_or_else(|| cmd.clone());
-            let exists = Path::new(&clean_cmd).exists();
+            let expanded = expand_env_vars(&cmd);
+            let exists = check_command_exists(&expanded);
 
             let enabled = check_startup_approved(approved_subkey, &name, is_machine, true);
             let (display_name, publisher, impact) = resolve_item_metadata(&name, &cmd, enabled);
@@ -277,6 +272,67 @@ fn scan_reg_run(
             });
         }
     }
+}
+
+fn expand_env_vars(raw: &str) -> String {
+    let mut out = raw.to_string();
+    for key in [
+        "WINDIR",
+        "SystemRoot",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramData",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "USERPROFILE",
+    ] {
+        if let Ok(val) = std::env::var(key) {
+            out = out.replace(&format!("%{}%", key), &val);
+            out = out.replace(&format!("%{}%", key.to_uppercase()), &val);
+            out = out.replace(&format!("%{}%", key.to_lowercase()), &val);
+        }
+    }
+    out
+}
+
+fn check_command_exists(cmd: &str) -> bool {
+    let trimmed = cmd.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let candidate = if let Some(stripped) = trimmed.strip_prefix('"') {
+        stripped.split('"').next().unwrap_or("").trim().to_string()
+    } else {
+        let lower = trimmed.to_lowercase();
+        if let Some(pos) = [".exe", ".bat", ".cmd", ".vbs", ".lnk"]
+            .iter()
+            .filter_map(|ext| lower.find(ext).map(|i| i + ext.len()))
+            .min()
+        {
+            trimmed[..pos].trim().to_string()
+        } else {
+            trimmed.split_whitespace().next().unwrap_or("").to_string()
+        }
+    };
+
+    if candidate.is_empty() {
+        return false;
+    }
+    if Path::new(&candidate).exists() {
+        return true;
+    }
+    // Check System32 for bare system binary names like RtkAudUService64.exe
+    if !candidate.contains('\\') && !candidate.contains('/') {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".to_string());
+        if Path::new(&windir)
+            .join("System32")
+            .join(&candidate)
+            .exists()
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn scan_folder(
@@ -347,8 +403,8 @@ pub fn toggle_startup_entry(id: &str, enabled: bool) -> Result<(), String> {
 
     // Case 1: AppX Modern App
     if id.starts_with("AppX:") {
-        let parts: Vec<&str> = id.split(':').collect();
-        if parts.len() >= 3 {
+        let parts: Vec<&str> = id.splitn(3, ':').collect();
+        if parts.len() == 3 {
             let pkg_name = parts[1];
             let task_name = parts[2];
             let subkey_path = format!(
@@ -377,8 +433,8 @@ pub fn toggle_startup_entry(id: &str, enabled: bool) -> Result<(), String> {
 
     // Case 2: Startup Folder (.lnk)
     if id.starts_with("Folder:") {
-        let parts: Vec<&str> = id.split(':').collect();
-        let (is_machine, filename) = if parts.len() >= 3 {
+        let parts: Vec<&str> = id.splitn(3, ':').collect();
+        let (is_machine, filename) = if parts.len() == 3 {
             (parts[1] == "HKLM", parts[2])
         } else {
             (false, id.trim_start_matches("Folder:"))
@@ -410,13 +466,16 @@ pub fn toggle_startup_entry(id: &str, enabled: bool) -> Result<(), String> {
 
     // Case 3: Registry Run key
     if id.starts_with("Reg:") {
-        let parts: Vec<&str> = id.split(':').collect();
-        let (is_machine, approved_sub, val_name) = if parts.len() >= 4 {
+        let parts: Vec<&str> = id.splitn(4, ':').collect();
+        let (is_machine, approved_sub, val_name) = if parts.len() == 4 {
             (parts[1] == "HKLM", parts[2], parts[3])
-        } else if parts.len() >= 3 {
-            (false, parts[1], parts[2])
         } else {
-            return Err("Invalid startup item ID format".to_string());
+            let parts3: Vec<&str> = id.splitn(3, ':').collect();
+            if parts3.len() == 3 {
+                (false, parts3[1], parts3[2])
+            } else {
+                return Err("Invalid startup item ID format".to_string());
+            }
         };
 
         let approved_path = format!(

@@ -3,21 +3,32 @@ import { motion, Variants } from 'framer-motion';
 import { PageId } from '../types';
 import { PAGE_META } from '../data/pages';
 import { HUB_CONFIG, HubId } from '../components/layout/HubTabBar';
-import { Search, ArrowRight, Sparkles } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 
 interface ToolboxPageProps {
   onNavigate: (page: PageId) => void;
 }
 
-/** Tools people reach for every day — shown first, everything else follows. */
-const EVERYDAY: PageId[] = [
+/** Excluded from Tools & Recovery (sidebar everyday items + hidden extra utilities). */
+const EXCLUDED_TOOLBOX_PAGES = new Set<PageId>([
+  // Everyday Care (moved to main sidebar only)
   'dashboard',
   'all-programs',
   'junk-cleaner',
   'startup-manager',
   'software-updater',
   'privacy-debloater',
-];
+  // Explicitly excluded from Tools & Recovery
+  'system-report',
+  'registry-tools',
+  'windows-tools',
+  'browser-extensions',
+  'space-analyzer',
+  'traced-programs',
+  'installation-monitor',
+  'quick-uninstall',
+  'windows-apps',
+]);
 
 const HUB_ACCENT: Record<HubId, { tile: string; icon: string }> = {
   uninstaller: { tile: 'bg-violet-500/15 border-violet-500/30', icon: 'text-violet-500' },
@@ -43,6 +54,7 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({ onNavigate }) => {
     const query = search.trim().toLowerCase();
 
     const matches = (id: PageId) => {
+      if (EXCLUDED_TOOLBOX_PAGES.has(id)) return false;
       if (!query) return true;
       const meta = PAGE_META[id];
       return (
@@ -56,26 +68,12 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({ onNavigate }) => {
       .map((hubId) => ({
         hubId,
         title: HUB_CONFIG[hubId].title,
-        // Everyday tools are already listed above — do not repeat them.
-        tabs: HUB_CONFIG[hubId].tabs.filter((tab) => !EVERYDAY.includes(tab.id) && matches(tab.id)),
+        tabs: HUB_CONFIG[hubId].tabs.filter((tab) => matches(tab.id)),
       }))
       .filter((group) => group.tabs.length > 0);
   }, [search]);
 
-  const everydayMatches = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return EVERYDAY;
-    return EVERYDAY.filter((id) => {
-      const meta = PAGE_META[id];
-      return (
-        meta.title.toLowerCase().includes(query) ||
-        meta.subtitle.toLowerCase().includes(query) ||
-        meta.keywords.some((keyword) => keyword.includes(query))
-      );
-    });
-  }, [search]);
-
-  const totalResults = everydayMatches.length + groups.reduce((sum, g) => sum + g.tabs.length, 0);
+  const totalResults = groups.reduce((sum, g) => sum + g.tabs.length, 0);
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-6 pb-12 max-w-5xl">
@@ -88,11 +86,11 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({ onNavigate }) => {
           <div className="space-y-1">
             <div className="flex items-center space-x-2 text-[10px] font-bold uppercase tracking-widest text-primary">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>All tools</span>
+              <span>Tools &amp; Recovery</span>
             </div>
-            <h2 className="text-base font-bold text-text-primary">Everything the app can do</h2>
+            <h2 className="text-base font-bold text-text-primary">Advanced System &amp; Recovery Tools</h2>
             <p className="text-xs text-text-secondary max-w-md">
-              {totalResults} tools, grouped by task. The six everyday ones are always in the sidebar.
+              {totalResults} utilities, grouped by task.
             </p>
           </div>
 
@@ -108,28 +106,6 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </motion.div>
-
-      {/* Everyday */}
-      {everydayMatches.length > 0 && (
-        <motion.section variants={item} className="space-y-2">
-          <h3 className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 px-1">Everyday care</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {everydayMatches.map((id) => (
-              <button
-                key={id}
-                onClick={() => onNavigate(id)}
-                className="card-surface card-surface-hover p-3.5 flex items-center justify-between text-left group"
-              >
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold text-text-primary truncate">{PAGE_META[id].title}</span>
-                  <span className="block text-[10px] text-text-muted truncate">{PAGE_META[id].subtitle}</span>
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 text-text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-transform flex-shrink-0 ml-2" />
-              </button>
-            ))}
-          </div>
-        </motion.section>
-      )}
 
       {/* Hub groups */}
       {groups.map((group) => {

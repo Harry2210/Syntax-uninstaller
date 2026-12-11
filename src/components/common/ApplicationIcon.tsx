@@ -124,6 +124,9 @@ export const ApplicationIcon: React.FC<ApplicationIconProps> = ({
     if (iconPath && (iconPath.startsWith('data:image/') || iconPath.startsWith('http'))) {
       return iconPath;
     }
+    if (iconPath && iconCache.has(iconPath)) {
+      return iconCache.get(iconPath) ?? null;
+    }
     return null;
   });
   const [imgError, setImgError] = useState(false);
@@ -141,9 +144,13 @@ export const ApplicationIcon: React.FC<ApplicationIconProps> = ({
       return;
     }
 
+    if (iconCache.has(iconPath)) {
+      setExtractedIcon(iconCache.get(iconPath) ?? null);
+      return;
+    }
+
     // Call the shared, cached backend extractor for native Windows icon paths.
     let active = true;
-    setExtractedIcon(null);
     loadApplicationIcon(iconPath).then((dataUrl) => {
       if (active && dataUrl) {
         setExtractedIcon(dataUrl);
@@ -155,11 +162,11 @@ export const ApplicationIcon: React.FC<ApplicationIconProps> = ({
     };
   }, [iconPath]);
 
-  // 1. If an authentic real icon is available from Windows, render it directly!
+  // 1. If an authentic real icon is available from Windows, render it directly without artificial framing!
   if (extractedIcon && !imgError) {
     return (
       <div
-        className={`${containerSizes[size]} flex items-center justify-center bg-card border border-border flex-shrink-0 shadow-sm p-1 overflow-hidden relative ${className}`}
+        className={`${containerSizes[size]} flex items-center justify-center flex-shrink-0 overflow-hidden relative ${className}`}
       >
         <img
           src={extractedIcon}

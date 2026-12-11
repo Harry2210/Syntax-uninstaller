@@ -1,7 +1,6 @@
 import React from 'react';
 import { PageId } from '../../types';
 import {
-  Sparkles,
   Layers,
   Trash2,
   Cpu,
@@ -30,16 +29,6 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    id: 'dashboard',
-    label: 'Smart Care',
-    desc: 'Check PC health in one click',
-    icon: Sparkles,
-    iconColor: 'text-[#22D3EE]',
-    activeBg: 'bg-gradient-to-r from-purple-600/35 to-indigo-600/25',
-    activeBorder: 'border-purple-500/50',
-    activeGlow: 'shadow-[0_0_20px_rgba(168,85,247,0.25)]',
-  },
   {
     id: 'all-programs',
     label: 'Uninstall Apps',
@@ -86,9 +75,19 @@ const NAV_ITEMS: NavItem[] = [
     desc: 'Disconnect bloat & services',
     icon: Power,
     iconColor: 'text-cyan-400',
-    activeBg: 'bg-gradient-to-r from-cyan-600/35 to-indigo-600/25',
-    activeBorder: 'border-cyan-500/50',
-    activeGlow: 'shadow-[0_0_20px_rgba(6,182,212,0.25)]',
+    activeBg: 'bg-cyan-600/20',
+    activeBorder: 'border-cyan-500/40',
+    activeGlow: '',
+  },
+  {
+    id: 'toolbox',
+    label: 'Tools & Recovery',
+    desc: 'Orphans, forced removal, backups',
+    icon: ShieldAlert,
+    iconColor: 'text-rose-400',
+    activeBg: 'bg-rose-600/20',
+    activeBorder: 'border-rose-500/40',
+    activeGlow: '',
   },
 ];
 
@@ -97,9 +96,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectPage,
 }) => {
   return (
-    <aside className="w-64 h-full bg-[#0B0F1A] border-r border-white/[0.05] flex flex-col justify-between select-none flex-shrink-0 p-3 py-4 z-20">
+    <aside className="w-56 h-full bg-sidebar border-r border-border flex flex-col justify-between select-none flex-shrink-0 p-3 py-4 z-20">
       {/* Everyday Care Navigation Links */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = currentPage === item.id;
@@ -108,16 +107,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               onClick={() => onSelectPage(item.id)}
-              className={`w-full text-left p-3 rounded-2xl flex items-center justify-between transition-all duration-200 border ${
+              className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between transition-colors border ${
                 isActive
-                  ? `${item.activeBg} ${item.activeBorder} ${item.activeGlow} text-white`
-                  : 'bg-transparent border-transparent hover:bg-white/[0.03] hover:border-white/[0.06] text-text-secondary hover:text-text-primary'
+                  ? 'bg-primary/15 border-primary/40 text-text-primary'
+                  : 'bg-transparent border-transparent hover:bg-surface text-text-secondary hover:text-text-primary'
               }`}
             >
-              <div className="flex items-center space-x-3 min-w-0">
-                <Icon className={`w-5 h-5 flex-shrink-0 ${item.iconColor}`} />
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <Icon className={`w-4 h-4 flex-shrink-0 ${item.iconColor}`} />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold truncate leading-tight text-text-primary">
+                  <div className={`text-xs font-semibold truncate leading-tight ${isActive ? 'text-primary' : 'text-text-primary'}`}>
                     {item.label}
                   </div>
                   <div className="text-[10px] text-text-muted truncate mt-0.5 leading-tight">
@@ -125,30 +124,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </div>
                 </div>
               </div>
-
-              {/* Star Badge for Smart Care */}
-              {item.id === 'dashboard' && (
-                <div className="w-5 h-5 rounded-full bg-purple-500/25 border border-purple-400/40 flex items-center justify-center flex-shrink-0 ml-1.5 shadow-sm shadow-purple-500/30">
-                  <span className="text-[10px] text-amber-300">★</span>
-                </div>
-              )}
             </button>
           );
         })}
       </div>
 
       {/* Bottom Utility Actions */}
-      <div className="pt-3 border-t border-white/[0.05] space-y-1">
+      <div className="pt-3 border-t border-border space-y-1">
         <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={() => onSelectPage('settings')}
             className={`flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
               currentPage === 'settings'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                ? 'bg-primary/15 text-primary font-semibold'
+                : 'text-text-muted hover:text-text-primary hover:bg-surface'
             }`}
           >
-            <Settings className="w-3.5 h-3.5 text-text-muted" />
+            <Settings className="w-3.5 h-3.5" />
             <span className="truncate">Settings</span>
           </button>
 
@@ -156,11 +148,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => onSelectPage('about')}
             className={`flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
               currentPage === 'about'
-                ? 'bg-white/10 text-white font-semibold'
-                : 'text-text-muted hover:text-text-primary hover:bg-white/[0.04]'
+                ? 'bg-primary/15 text-primary font-semibold'
+                : 'text-text-muted hover:text-text-primary hover:bg-surface'
             }`}
           >
-            <Info className="w-3.5 h-3.5 text-text-muted" />
+            <Info className="w-3.5 h-3.5" />
             <span className="truncate">About</span>
           </button>
         </div>

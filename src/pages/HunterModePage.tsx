@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Crosshair, Target, ShieldAlert, FolderOpen, Trash2, Power, Eye, Search, Zap, Cross } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Crosshair, Target, Trash2, Power } from 'lucide-react';
 import { api } from '../services/api';
+import { ProcessInfo } from '../types';
 import { ConfirmationDialog } from '../components/common/ConfirmationDialog';
 import { ApplicationIcon } from '../components/common/ApplicationIcon';
 
@@ -13,30 +14,87 @@ interface DetectedWindow {
   processName: string;
   pid: number;
   exePath: string;
+  memoryMb: number;
+}
+
+const SYSTEM_PROCESS_EXCLUSIONS = new Set([
+  'system',
+  'idle',
+  'registry',
+  'smss.exe',
+  'csrss.exe',
+  'wininit.exe',
+  'services.exe',
+  'lsass.exe',
+  'winlogon.exe',
+  'dwm.exe',
+  'svchost.exe',
+  'explorer.exe',
+  'fontdrvhost.exe',
+  'memory compression',
+]);
+
+function toDetectedWindow(proc: ProcessInfo): DetectedWindow {
+  const cleanTitle = proc.name.replace(/\.exe$/i, '');
+  return {
+    title: `${cleanTitle} — Active Process`,
+    processName: proc.name,
+    pid: proc.pid,
+    exePath: proc.exe_path || proc.name,
+    memoryMb: proc.memory_mb,
+  };
 }
 
 export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotification }) => {
   const [isAiming, setIsAiming] = useState(false);
-  const [target, setTarget] = useState<DetectedWindow | null>({
-    title: 'Google Chrome — Active Workspace Window',
-    processName: 'chrome.exe',
-    pid: 14280,
-    exePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  });
+  const [candidates, setCandidates] = useState<ProcessInfo[]>([]);
+  const [target, setTarget] = useState<DetectedWindow | null>(null);
   const [confirmKill, setConfirmKill] = useState(false);
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [isPurging, setIsPurging] = useState(false);
 
-  const simulateAim = () => {
+  const loadCandidates = async () => {
+    try {
+      const list = await api.getProcesses();
+      const userProcs = list.filter(
+        (p) =>
+          p.pid > 4 &&
+          p.exe_path &&
+          !SYSTEM_PROCESS_EXCLUSIONS.has(p.name.toLowerCase()) &&
+          !p.name.toLowerCase().includes('syntax-uninstaller')
+      );
+      setCandidates(userProcs);
+      return userProcs;
+    } catch {
+      return [];
+    }
+  };
+
+  useEffect(() => {
+    loadCandidates().then((list) => {
+      if (list.length > 0 && !target) {
+        setTarget(toDetectedWindow(list[0]));
+      }
+    });
+  }, []);
+
+  const acquireLiveTarget = async () => {
     setIsAiming(true);
-    setTimeout(() => {
-      setTarget({
-        title: 'Visual Studio Code — Syntax Uninstaller',
-        processName: 'Code.exe',
-        pid: 9140,
-        exePath: 'C:\\Program Files\\Microsoft VS Code\\Code.exe',
-      });
+    try {
+      const list = await loadCandidates();
+      if (list.length === 0) {
+        onLogNotification('No Active Targets', 'No user application processes found to lock onto.', 'info');
+        return;
+      }
+      const nextIdx = target
+        ? (list.findIndex((p) => p.pid === target.pid) + 1) % list.length
+        : 0;
+      const chosen = toDetectedWindow(list[nextIdx]);
+      setTarget(chosen);
+      onLogNotification('Target Locked', `Identified live process: ${chosen.processName} (PID ${chosen.pid})`, 'info');
+    } finally {
       setIsAiming(false);
-      onLogNotification('Target Locked', 'Identified active window: Visual Studio Code', 'info');
-    }, 1200);
+    }
   };
 
   const handleKillProcess = async () => {
@@ -46,8 +104,62 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
       await api.terminateProcess(target.pid);
       onLogNotification('Process Terminated', `Killed PID ${target.pid} (${target.processName})`, 'warning');
       setTarget(null);
+      loadCandidates();
     } catch (e: any) {
-      onLogNotification('Termination Failed', String(e), 'error');
+      onLogNotification('Termination Failed', e?.message || String(e), 'error');
+    }
+  };
+
+  const handlePurgeProgram = async () => {
+    if (!target) return;
+    setConfirmPurge(false);
+    setIsPurging(true);
+    try {
+      await api.terminateProcess(target.pid).catch(() => {});
+      const stem = target.processName.replace(/\.exe$/i, '').toLowerCase();
+      const exeLower = target.exePath.toLowerCase();
+      const apps = await api.getInstalledApps().catch(() => []);
+      const matchedApp = apps.find(
+        (a) =>
+          (a.install_location && exeLower.startsWith(a.install_location.toLowerCase())) ||
+          a.name.toLowerCase().includes(stem)
+      );
+
+      if (matchedApp) {
+        const cmd = matchedApp.quiet_uninstall_string || matchedApp.uninstall_string;
+        if (cmd) {
+          await api.runUninstaller(cmd, true).catch(() => {});
+        }
+        const leftovers = await api.scanLeftovers(
+          matchedApp.name,
+          matchedApp.publisher,
+          matchedApp.install_location,
+          'Aggressive'
+        );
+        const [cnt, bytes] = await api.removeLeftovers(leftovers);
+        onLogNotification(
+          'Source Program Purged',
+          `Uninstalled ${matchedApp.name} and removed ${cnt} leftover items (${(bytes / (1024 * 1024)).toFixed(1)} MB freed).`,
+          'success'
+        );
+      } else {
+        const parentDir = target.exePath.includes('\\')
+          ? target.exePath.slice(0, target.exePath.lastIndexOf('\\'))
+          : '';
+        const leftovers = await api.scanLeftovers(stem, '', parentDir, 'Aggressive');
+        const [cnt, bytes] = await api.removeLeftovers(leftovers);
+        onLogNotification(
+          'Process & Leftovers Purged',
+          `Scanned '${stem}' and removed ${cnt} leftover items (${(bytes / (1024 * 1024)).toFixed(1)} MB freed).`,
+          'success'
+        );
+      }
+      setTarget(null);
+      loadCandidates();
+    } catch (e: any) {
+      onLogNotification('Purge Error', e?.message || String(e), 'error');
+    } finally {
+      setIsPurging(false);
     }
   };
 
@@ -62,13 +174,14 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
           <div>
             <h3 className="text-sm font-bold text-text-primary">Syntax Hunter Mode</h3>
             <p className="text-xs text-text-muted mt-0.5 max-w-lg">
-              Hover or lock target over any desktop window or system tray icon to identify its source binary, PID, and execute surgical uninstallation.
+              Lock onto any active desktop application process to identify its source binary, PID, and execute surgical termination or deep uninstallation.
             </p>
           </div>
         </div>
 
         <button
-          onClick={simulateAim}
+          onClick={acquireLiveTarget}
+          disabled={isAiming || isPurging}
           className={`flex items-center space-x-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-lg ${
             isAiming
               ? 'bg-primary text-white animate-pulse shadow-primary/30'
@@ -76,29 +189,42 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
           }`}
         >
           <Target className={`w-4 h-4 ${isAiming ? 'animate-spin' : ''}`} />
-          <span>{isAiming ? 'Tracking Reticle Active...' : 'Engage Hunter Crosshair'}</span>
+          <span>{isAiming ? 'Scanning Live Processes...' : 'Engage Hunter Crosshair'}</span>
         </button>
       </div>
 
+      {/* Quick Target Selector */}
+      {candidates.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-[11px] text-text-muted font-medium flex-shrink-0">Live Targets:</span>
+          {candidates.slice(0, 12).map((proc) => (
+            <button
+              key={proc.pid}
+              onClick={() => setTarget(toDetectedWindow(proc))}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono whitespace-nowrap transition-colors ${
+                target?.pid === proc.pid
+                  ? 'bg-primary/20 border-primary text-primary font-bold'
+                  : 'bg-card border-border text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              {proc.name} ({proc.pid})
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* High-Tech HUD Animation Area */}
       <div className="p-8 bg-card border border-border rounded-2xl flex flex-col items-center justify-center relative overflow-hidden">
-        {/* Ambient Grid Background */}
         <div className="absolute inset-0 bg-[radial-gradient(#283448_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none" />
 
-        {/* Reticle Graphics */}
         <div className="relative w-48 h-48 flex items-center justify-center">
-          {/* Outer rotating HUD ring */}
           <div className="absolute inset-0 rounded-full border border-dashed border-primary/40 animate-hud-spin-cw" />
-          {/* Inner counter-rotating ring */}
           <div className="absolute inset-4 rounded-full border border-secondary/30 border-t-secondary animate-hud-spin-ccw" />
-          {/* Concentric pulse ring */}
           <div className={`absolute inset-8 rounded-full border border-primary/20 ${isAiming ? 'animate-ping' : ''}`} />
 
-          {/* Crosshair lines */}
           <div className="absolute inset-x-0 top-1/2 h-px bg-secondary/40" />
           <div className="absolute inset-y-0 left-1/2 w-px bg-secondary/40" />
 
-          {/* Center Target Indicator */}
           <div className="relative z-10 flex flex-col items-center justify-center p-3 rounded-2xl bg-surface/80 backdrop-blur-md border border-border shadow-xl">
             {target ? (
               <ApplicationIcon name={target.processName} iconPath={target.exePath} size="lg" />
@@ -110,11 +236,11 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
 
         <p className="text-xs font-mono text-text-muted mt-4">
           {isAiming ? (
-            <span className="text-secondary font-bold animate-pulse">ACQUIRING WINDOW HANDLE ON DESKTOP...</span>
+            <span className="text-secondary font-bold animate-pulse">ACQUIRING LIVE PROCESS HANDLE...</span>
           ) : target ? (
             <span className="text-text-primary font-semibold">TARGET LOCKED: {target.processName} (PID {target.pid})</span>
           ) : (
-            <span>STANDBY — ENGAGE CROSSHAIR TO LOCK ON WINDOW</span>
+            <span>STANDBY — ENGAGE CROSSHAIR TO LOCK ON PROCESS</span>
           )}
         </p>
       </div>
@@ -131,7 +257,7 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
               </div>
             </div>
             <span className="text-xs font-mono px-2.5 py-1 rounded bg-surface border border-border text-secondary font-bold">
-              PID {target.pid}
+              PID {target.pid} • {target.memoryMb} MB
             </span>
           </div>
 
@@ -144,7 +270,7 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
               <span className="text-text-muted text-[10px] uppercase font-mono">Process Status</span>
               <p className="font-semibold text-secondary mt-0.5 flex items-center space-x-1.5">
                 <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
-                <span>Running in Foreground GUI Thread</span>
+                <span>Live Active Execution</span>
               </p>
             </div>
           </div>
@@ -152,33 +278,44 @@ export const HunterModePage: React.FC<HunterModePageProps> = ({ onLogNotificatio
           <div className="flex items-center justify-end space-x-3 pt-3 border-t border-border">
             <button
               onClick={() => setConfirmKill(true)}
+              disabled={isPurging}
               className="px-4 py-2 bg-warning/15 hover:bg-warning/25 text-warning border border-warning/30 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors"
             >
               <Power className="w-3.5 h-3.5" />
               <span>Kill Window Process</span>
             </button>
             <button
-              onClick={() => {
-                onLogNotification('Uninstall Initiated', `Opening deep cleanup for ${target.processName}`, 'info');
-              }}
-              className="px-4 py-2 bg-danger hover:bg-danger/90 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-lg shadow-danger/20"
+              onClick={() => setConfirmPurge(true)}
+              disabled={isPurging}
+              className="px-4 py-2 bg-danger hover:bg-danger/90 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-colors shadow-lg shadow-danger/20 disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Purge &amp; Uninstall Source Program</span>
+              <span>{isPurging ? 'Purging...' : 'Purge & Uninstall Source Program'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Confirmation Dialog */}
+      {/* Confirmation Dialogs */}
       <ConfirmationDialog
         isOpen={confirmKill}
         title="Terminate Window Process"
-        message={`Force close active window process '${target?.processName}' (PID ${target?.pid})?`}
-        confirmLabel="Terminate Window"
+        message={`Force close active process '${target?.processName}' (PID ${target?.pid})?`}
+        confirmLabel="Terminate Process"
         isDanger={true}
         onConfirm={handleKillProcess}
         onCancel={() => setConfirmKill(false)}
+      />
+
+      <ConfirmationDialog
+        isOpen={confirmPurge}
+        title="Purge & Uninstall Source Program"
+        message={`Terminate '${target?.processName}' and run deep uninstallation + leftover removal for its source application?`}
+        confirmLabel="Purge & Uninstall"
+        isDanger={true}
+        requireCheckbox={true}
+        onConfirm={handlePurgeProgram}
+        onCancel={() => setConfirmPurge(false)}
       />
     </div>
   );

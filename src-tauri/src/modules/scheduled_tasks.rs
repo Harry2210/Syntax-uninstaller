@@ -256,13 +256,36 @@ fn powershell_scheduled_tasks() -> Vec<ScheduledTaskItem> {
     }
 }
 
-pub fn toggle_scheduled_task(task_name: &str, enable: bool) -> Result<(), String> {
+pub fn toggle_scheduled_task(
+    task_name: &str,
+    enable: bool,
+    task_path: Option<&str>,
+) -> Result<(), String> {
     let verb = if enable {
         "Enable-ScheduledTask"
     } else {
         "Disable-ScheduledTask"
     };
-    let script = format!("{} -TaskName {}", verb, winproc::ps_string(task_name));
+    let script = match task_path.map(str::trim).filter(|p| !p.is_empty()) {
+        Some(path) => {
+            let normalized_path = if path.ends_with('\\') {
+                path.to_string()
+            } else {
+                format!("{}\\", path)
+            };
+            format!(
+                "{} -TaskPath {} -TaskName {} -ErrorAction Stop",
+                verb,
+                winproc::ps_string(&normalized_path),
+                winproc::ps_string(task_name)
+            )
+        }
+        None => format!(
+            "{} -TaskName {} -ErrorAction Stop",
+            verb,
+            winproc::ps_string(task_name)
+        ),
+    };
 
     winproc::powershell(&script, Duration::from_secs(45))?;
     invalidate("scheduled_tasks:");

@@ -17,6 +17,8 @@ export interface AppSettings {
   autoRestorePoint: boolean;
   autoRegBackup: boolean;
   confirmBeforeDelete: boolean;
+  lowResourceMode: boolean;
+  autoClickInstallerUi: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -26,6 +28,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoRestorePoint: true,
   autoRegBackup: true,
   confirmBeforeDelete: true,
+  lowResourceMode: true,
+  autoClickInstallerUi: true,
 };
 
 const STORAGE_KEY = 'syntax_settings';
@@ -76,7 +80,9 @@ export function resolveTheme(mode: ThemeMode): ResolvedTheme {
  * Applies theme + contrast to <html> and returns the resolved theme, so callers
  * can render the correct sun/moon state when "match Windows" is selected.
  */
-export function applyAppearance(settings: Pick<AppSettings, 'theme' | 'highContrast'>): ResolvedTheme {
+export function applyAppearance(
+  settings: Pick<AppSettings, 'theme' | 'highContrast'> & { lowResourceMode?: boolean }
+): ResolvedTheme {
   if (typeof document === 'undefined') return 'dark';
 
   const resolved = resolveTheme(settings.theme);
@@ -85,6 +91,7 @@ export function applyAppearance(settings: Pick<AppSettings, 'theme' | 'highContr
   root.classList.toggle('light', resolved === 'light');
   root.classList.toggle('dark', resolved === 'dark');
   root.classList.toggle('high-contrast', settings.highContrast);
+  root.classList.toggle('low-resource', settings.lowResourceMode !== false);
   root.style.colorScheme = resolved;
 
   return resolved;

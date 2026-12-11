@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
-import { LeftoverItem } from '../types';
+import { LeftoverItem, SystemRestoreStatus } from '../types';
+import { loadSettings } from '../services/preferences';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ConfirmationDialog } from '../components/common/ConfirmationDialog';
+import { ApplicationIcon } from '../components/common/ApplicationIcon';
 import {
   Zap,
   FolderSearch,
@@ -25,12 +27,54 @@ export const ForcedUninstallPage: React.FC<ForcedUninstallPageProps> = ({
 }) => {
   const [targetName, setTargetName] = useState('');
   const [targetPath, setTargetPath] = useState('');
-  const [scanLevel, setScanLevel] = useState<'Safe' | 'Moderate' | 'Advanced' | 'Aggressive'>('Moderate');
+  const [scanLevel, setScanLevel] = useState<'Safe' | 'Moderate' | 'Advanced' | 'Aggressive'>('Aggressive');
   const [isScanning, setIsScanning] = useState(false);
   const [hasScanned, setHasScanned] = useState(false);
   const [findings, setFindings] = useState<LeftoverItem[]>([]);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [createRestorePoint, setCreateRestorePoint] = useState<boolean>(
+    () => loadSettings().autoRestorePoint
+  );
+  const [restoreStatus, setRestoreStatus] = useState<SystemRestoreStatus | null>(null);
+  const [enablingProtection, setEnablingProtection] = useState(false);
+
+  useEffect(() => {
+    if (!showConfirm) return;
+    api.getSystemRestoreStatus().then(setRestoreStatus).catch(() => {});
+  }, [showConfirm]);
+
+  const handleEnableProtection = async () => {
+    setEnablingProtection(true);
+    try {
+      const updated = await api.setSystemRestoreEnabled(true, restoreStatus?.system_drive);
+      setRestoreStatus(updated);
+      onLogNotification('System Protection Enabled', updated.message, 'success');
+    } catch (err: any) {
+      onLogNotification('System Protection Error', String(err), 'error');
+    } finally {
+      setEnablingProtection(false);
+    }
+  };
+
+  const handleScanOrphans = async () => {
+    setIsScanning(true);
+    setHasScanned(false);
+    try {
+      const results = await api.scanProgramFilesOrphans();
+      setFindings(results);
+      setHasScanned(true);
+      onLogNotification(
+        'Orphan Scan Complete',
+        `Detected ${results.length} orphaned directory candidates in Program Files.`,
+        'info'
+      );
+    } catch (err: any) {
+      onLogNotification('Orphan Scan Error', String(err), 'error');
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   const handleScan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +103,9 @@ export const ForcedUninstallPage: React.FC<ForcedUninstallPageProps> = ({
     setShowConfirm(false);
     setIsRemoving(true);
     try {
+      if (createRestorePoint) {
+        await api.createRestorePoint(`Forced Purge: ${targetName || 'Orphan Cleanup'}`).catch(() => {});
+      }
       // 1. Automatic safety backup (best-effort)
       await api.backupRegistryKey(`HKCU\\Software\\${targetName || 'Custom'}`, targetName || 'ForcedBackup').catch(() => {});
 
@@ -155,14 +202,26 @@ export const ForcedUninstallPage: React.FC<ForcedUninstallPageProps> = ({
             ))}
           </div>
 
-          <button
-            type="submit"
-            disabled={isScanning || (!targetName.trim() && !targetPath.trim())}
-            className="flex items-center justify-center space-x-2 px-6 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-lg shadow-primary/20 transition-all"
-          >
-            <Search className="w-4 h-4" />
-            <span>{isScanning ? 'Deep Scanning...' : 'Scan for Associated Traces'}</span>
-          </button>
+          <div className="flex items-center space-x-2">
+            <button
+              type="button"
+              disabled={isScanning}
+              onClick={handleScanOrphans}
+              className="flex items-center justify-center space-x-2 px-4 py-2.5 bg-surface hover:bg-surface-elevated border border-border disabled:opacity-50 text-text-primary rounded-xl text-xs font-semibold transition-colors"
+            >
+              <FolderSearch className="w-4 h-4 text-amber-400" />
+              <span>Scan Program Files Orphans</span>
+            </button>
+
+            <button
+              type="submit"
+              disabled={isScanning || (!targetName.trim() && !targetPath.trim())}
+              className="flex items-center justify-center space-x-2 px-5 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition-colors"
+            >
+              <Search className="w-4 h-4" />
+              <span>{isScanning ? 'Deep Scanning...' : 'Scan for Traces'}</span>
+            </button>
+          </div>
         </div>
       </form>
 
@@ -213,6 +272,9 @@ export const ForcedUninstallPage: React.FC<ForcedUninstallPageProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2 truncate max-w-lg">
+                        {(item.item_type === 'Folder' || item.item_type === 'File') && (
+                          <ApplicationIcon name={item.path} iconPath={item.path} size="sm" />
+                        )}
                         <span className="font-semibold font-mono text-text-primary truncate">
                           {item.path}
                         </span>
@@ -242,12 +304,19 @@ export const ForcedUninstallPage: React.FC<ForcedUninstallPageProps> = ({
       <ConfirmationDialog
         isOpen={showConfirm}
         title="Confirm Forced Purge"
-        message={`You are about to irreversibly remove ${selectedCount} files and Registry entries associated with ${targetName}. Syntax Uninstaller will automatically export a safety Registry backup prior to deletion.`}
+        message={`You are about to irreversibly remove ${selectedCount} files and Registry entries associated with ${targetName || 'orphaned directories'}. Syntax Uninstaller will automatically export a safety Registry backup prior to deletion.`}
         details={findings.filter((f) => f.selected).map((f) => f.path)}
         confirmText="Confirm & Permanently Remove"
         cancelText="Abort"
         isDangerous={true}
         requireCheckbox={true}
+        restorePointControl={{
+          createRestorePoint,
+          onToggleRestorePoint: setCreateRestorePoint,
+          restoreStatus,
+          onEnableProtection: handleEnableProtection,
+          enablingProtection,
+        }}
         onConfirm={handlePurge}
         onCancel={() => setShowConfirm(false)}
       />

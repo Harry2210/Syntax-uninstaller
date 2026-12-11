@@ -126,35 +126,34 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
 
   return (
     <div className="space-y-4 pb-12 animate-fade-in max-w-5xl select-none">
-      {/* Top Header Card matching Windows 11 Task Manager */}
-      <div className="p-5 bg-[#13192B]/90 border border-white/[0.06] rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
+      {/* Top Header Card */}
+      <div className="p-5 bg-surface border border-border rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center space-x-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 flex-shrink-0 shadow-[0_0_16px_rgba(245,158,11,0.2)]">
+          <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 flex-shrink-0">
             <Cpu className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center space-x-2.5">
-              <h2 className="text-base font-bold text-white tracking-wide">
+              <h2 className="text-base font-bold text-text-primary tracking-wide">
                 Startup Apps
               </h2>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-slate-300">
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-card border border-border text-text-secondary">
                 Speed Up PC
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-              Control apps that launch on Windows boot. Disabling unneeded startup items significantly reduces startup lag.
+            <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+              Control apps that launch on Windows boot. Disabling unneeded startup items reduces startup lag.
             </p>
           </div>
         </div>
 
         {/* Right side: Last BIOS time & refresh */}
         <div className="flex items-center space-x-3 flex-shrink-0 w-full md:w-auto justify-between md:justify-end">
-          {/* Last BIOS Time display */}
-          <div className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-black/40 border border-white/10 shadow-inner">
-            <Timer className="w-4 h-4 text-cyan-400" />
+          <div className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-card border border-border">
+            <Timer className="w-4 h-4 text-secondary" />
             <div className="text-right">
-              <div className="text-[10px] text-slate-400 font-medium">Last BIOS time</div>
-              <div className="text-xs font-mono font-bold text-white">
+              <div className="text-[10px] text-text-muted font-medium">Last BIOS time</div>
+              <div className="text-xs font-mono font-bold text-text-primary">
                 {biosTime.toFixed(1)} seconds
               </div>
             </div>
@@ -163,24 +162,23 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="p-2.5 rounded-xl bg-white/[0.05] hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-colors"
+            className="p-2.5 rounded-xl bg-card hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-border transition-colors"
             title="Refresh startup applications"
           >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-400' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-secondary' : ''}`} />
           </button>
         </div>
       </div>
 
       {/* Filter Tabs and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Filter Pills */}
-        <div className="flex items-center space-x-1.5 p-1 bg-[#13192B]/80 border border-white/[0.06] rounded-xl w-full sm:w-auto">
+        <div className="flex items-center space-x-1.5 p-1 bg-surface border border-border rounded-xl w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
               activeTab === 'all'
-                ? 'bg-purple-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                ? 'bg-primary text-white'
+                : 'text-text-muted hover:text-text-primary hover:bg-card'
             }`}
           >
             All <span className="font-mono text-[10px] ml-1 opacity-80">({validItems.length})</span>
@@ -188,10 +186,10 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
 
           <button
             onClick={() => setActiveTab('enabled')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
               activeTab === 'enabled'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                ? 'bg-emerald-600 text-white'
+                : 'text-text-muted hover:text-text-primary hover:bg-card'
             }`}
           >
             Enabled <span className="font-mono text-[10px] ml-1 opacity-80">({enabledCount})</span>
@@ -199,50 +197,46 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
 
           <button
             onClick={() => setActiveTab('disabled')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
               activeTab === 'disabled'
-                ? 'bg-slate-700 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                ? 'bg-slate-600 text-white'
+                : 'text-text-muted hover:text-text-primary hover:bg-card'
             }`}
           >
             Disabled <span className="font-mono text-[10px] ml-1 opacity-80">({disabledCount})</span>
           </button>
         </div>
 
-        {/* Search Input */}
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search startup apps..."
-            className="w-full bg-[#13192B]/80 border border-white/[0.06] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition-colors shadow-inner"
+            className="w-full bg-surface border border-border rounded-xl pl-9 pr-3 py-2 text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-primary transition-colors"
           />
         </div>
       </div>
 
-      {/* Task Manager Style Table View */}
-      <div className="bg-[#13192B]/90 border border-white/[0.06] rounded-2xl overflow-hidden shadow-xl">
-        {/* Table Header Columns */}
-        <div className="grid grid-cols-12 gap-3 px-5 py-3 border-b border-white/[0.06] bg-black/25 text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+      {/* Table View */}
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="grid grid-cols-12 gap-3 px-5 py-3 border-b border-border bg-surface text-[11px] font-bold text-text-muted tracking-wider uppercase">
           <div className="col-span-5 md:col-span-4">Name</div>
           <div className="hidden md:block col-span-3">Publisher</div>
           <div className="col-span-4 md:col-span-3">Status</div>
           <div className="col-span-3 md:col-span-2 text-right">Start-up impact</div>
         </div>
 
-        {/* List of Applications */}
-        <div className="divide-y divide-white/[0.04]">
+        <div className="divide-y divide-border">
           {filteredItems.map((item) => {
             const isEnabled = item.enabled;
 
             return (
               <div
                 key={item.id}
-                className="grid grid-cols-12 gap-3 px-5 py-3.5 items-center hover:bg-white/[0.02] transition-colors text-xs group"
+                className="grid grid-cols-12 gap-3 px-5 py-3.5 items-center hover:bg-surface/60 transition-colors text-xs group"
               >
-                {/* Column 1: App Icon + Name */}
                 <div className="col-span-5 md:col-span-4 flex items-center space-x-3 min-w-0">
                   <div className="flex-shrink-0">
                     <ApplicationIcon
@@ -253,34 +247,31 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-white truncate group-hover:text-purple-300 transition-colors">
+                    <div className="font-bold text-text-primary truncate group-hover:text-primary transition-colors">
                       {item.name}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono truncate max-w-[200px]" title={item.command}>
+                    <div className="text-[10px] text-text-muted font-mono truncate max-w-[200px]" title={item.command}>
                       {item.location}
                     </div>
                   </div>
                 </div>
 
-                {/* Column 2: Publisher */}
-                <div className="hidden md:block col-span-3 text-slate-400 truncate">
-                  {item.publisher || <span className="text-slate-600">—</span>}
+                <div className="hidden md:block col-span-3 text-text-secondary truncate">
+                  {item.publisher || <span className="text-text-muted">—</span>}
                 </div>
 
-                {/* Column 3: Status + Toggle Switch */}
                 <div className="col-span-4 md:col-span-3 flex items-center space-x-3">
-                  {/* Custom Toggle Switch */}
                   <button
                     onClick={() => handleToggle(item)}
-                    className={`relative w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ease-in-out cursor-pointer flex-shrink-0 ${
+                    className={`relative w-10 h-5 rounded-full p-0.5 transition-colors duration-200 cursor-pointer flex-shrink-0 ${
                       isEnabled
-                        ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.5)]'
-                        : 'bg-slate-700/80 border border-white/10'
+                        ? 'bg-emerald-500'
+                        : 'bg-surface-elevated border border-border'
                     }`}
                     title={isEnabled ? 'Click to disable' : 'Click to enable'}
                   >
                     <div
-                      className={`w-4 h-4 rounded-full bg-white shadow-md transform transition-transform duration-200 ${
+                      className={`w-4 h-4 rounded-full bg-white shadow transform transition-transform duration-200 ${
                         isEnabled ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
@@ -289,25 +280,24 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
                   <span
                     className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                       isEnabled
-                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-white/[0.04] text-slate-400 border border-white/[0.06]'
+                        ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+                        : 'bg-surface text-text-muted border border-border'
                     }`}
                   >
                     {isEnabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </div>
 
-                {/* Column 4: Start-up impact */}
                 <div className="col-span-3 md:col-span-2 text-right">
                   <span
                     className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-lg ${
                       !isEnabled || item.impact === 'None'
-                        ? 'text-slate-500'
+                        ? 'text-text-muted'
                         : item.impact === 'High'
-                        ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                        ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
                         : item.impact === 'Medium'
-                        ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                        : 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30'
+                        ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                        : 'bg-cyan-500/15 text-cyan-500 border border-cyan-500/30'
                     }`}
                   >
                     {item.impact || 'None'}
@@ -318,7 +308,7 @@ export const StartupManagerPage: React.FC<StartupManagerPageProps> = ({
           })}
 
           {filteredItems.length === 0 && (
-            <div className="p-8 text-center text-slate-500 text-xs">
+            <div className="p-8 text-center text-text-muted text-xs">
               No startup applications match your search.
             </div>
           )}

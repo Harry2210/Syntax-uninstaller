@@ -468,8 +468,8 @@ pub fn set_debloat_item(id: &str, enable_shield: bool) -> Result<(), String> {
         rule.default_val
     };
 
-    // Primary rule write
-    let _ = write_reg_u32(rule.hive, rule.subkey, rule.value_name, target_val);
+    // Primary rule write — propagate errors so the UI never shows fake success
+    let primary_res = write_reg_u32(rule.hive, rule.subkey, rule.value_name, target_val);
 
     // Companion service and policy configurations
     match id {
@@ -693,6 +693,16 @@ pub fn set_debloat_item(id: &str, enable_shield: bool) -> Result<(), String> {
             );
         }
         _ => {}
+    }
+
+    if let Err(err) = primary_res {
+        if rule.service_name.is_none() {
+            return Err(err);
+        }
+        // For service rules, check if the service start type actually updated; if not, return error.
+        if !check_rule_shielded(rule) && enable_shield {
+            return Err(err);
+        }
     }
 
     Ok(())

@@ -61,7 +61,11 @@ pub fn run() {
             }
             log_line("app.log", "Database::init finished, getting main window");
             if let Some(window) = app.get_webview_window("main") {
-                log_line("app.log", "Found main window, showing");
+                log_line(
+                    "app.log",
+                    "Found main window, applying fixed half-screen size & rounded corners",
+                );
+                configure_fixed_half_screen_window(&window);
                 let _ = window.show();
                 let _ = window.set_focus();
             } else {
@@ -77,7 +81,12 @@ pub fn run() {
             commands::run_uninstaller,
             commands::check_app_processes,
             commands::kill_app_process,
+            commands::get_system_restore_status,
+            commands::set_system_restore_enabled,
             commands::create_restore_point,
+            commands::scan_program_files_orphans,
+            commands::get_windows_optional_features,
+            commands::verify_app_certificate,
             commands::scan_leftovers,
             commands::remove_leftovers,
             commands::get_startup_items,
@@ -96,11 +105,14 @@ pub fn run() {
             commands::scan_office_traces,
             commands::clean_files,
             commands::secure_delete_files,
+            commands::sanitize_free_space,
             commands::get_windows_tools,
             commands::launch_tool,
             commands::get_system_specs,
             commands::backup_registry_key,
             commands::restore_registry_backup,
+            commands::list_backups,
+            commands::delete_backup,
             commands::take_monitor_snapshot,
             commands::compare_monitor_snapshot,
             commands::get_application_icon,
@@ -159,4 +171,32 @@ pub fn run() {
             _ => {}
         }
     });
+}
+
+/// Locks the main window to a fixed size equal to half (50% area, aspect-matched)
+/// of the primary monitor. Transparent WebView2 (`transparent: true`) renders smooth
+/// anti-aliased rounded corners natively via the root UI frame.
+fn configure_fixed_half_screen_window(window: &tauri::WebviewWindow) {
+    let (target_w, target_h) = if let Ok(Some(mon)) = window.primary_monitor() {
+        let scale = mon.scale_factor().max(1.0);
+        let mon_phys = mon.size();
+        let mon_log_w = mon_phys.width as f64 / scale;
+        let mon_log_h = mon_phys.height as f64 / scale;
+
+        // 50% of screen area preserving monitor aspect ratio (~0.7071 on each axis)
+        let factor = std::f64::consts::FRAC_1_SQRT_2;
+        let lw = (mon_log_w * factor).round().clamp(900.0, mon_log_w - 40.0);
+        let lh = (mon_log_h * factor).round().clamp(520.0, mon_log_h - 40.0);
+        (lw, lh)
+    } else {
+        (1200.0, 680.0)
+    };
+
+    let fixed_size = tauri::LogicalSize::new(target_w, target_h);
+    let _ = window.set_maximizable(false);
+    let _ = window.set_resizable(false);
+    let _ = window.set_min_size(Some(fixed_size));
+    let _ = window.set_max_size(Some(fixed_size));
+    let _ = window.set_size(fixed_size);
+    let _ = window.center();
 }

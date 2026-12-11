@@ -65,8 +65,13 @@
     color-scheme: light;
   }
 
+  html,
+  body,
+  #root {
+    background-color: transparent !important;
+  }
+
   body {
-    background-color: rgb(var(--c-background));
     color: rgb(var(--c-text-primary));
     font-family: 'Inter', 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -74,7 +79,7 @@
     text-rendering: optimizeLegibility;
     user-select: none;
     overflow: hidden;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    transition: color 0.25s ease;
   }
 
   /* Text that people actually need to copy (paths, logs, reports) stays selectable */
@@ -493,8 +498,8 @@ html.high-contrast .border-border {
   border-color: rgb(var(--c-text-muted) / 0.75) !important;
 }
 
-html.dark.high-contrast body {
-  background-color: #05070c;
+html.dark.high-contrast .bg-background {
+  background-color: #05070c !important;
 }
 
 html.dark.high-contrast .bg-card,
@@ -502,11 +507,26 @@ html.dark.high-contrast .bg-sidebar {
   background-color: #0f1723 !important;
 }
 
-html.light.high-contrast body {
-  background-color: #ffffff;
+html.light.high-contrast .bg-background {
+  background-color: #ffffff !important;
 }
 
 html.light.high-contrast .bg-card,
 html.light.high-contrast .bg-sidebar {
   background-color: #ffffff !important;
+}
+
+/*
+ * Low-Resource Simple UI Mode: disables continuous GPU-bound animations,
+ * heavy backdrop-blur compositing layers, and multi-layer drop shadows so RAM/CPU stay minimal.
+ */
+html.low-resource * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.low-resource .animate-ping,
+html.low-resource .animate-pulse,
+html.low-resource .animate-spin-slow {
+  animation: none !important;
 }

@@ -10,6 +10,7 @@ import {
   Moon,
   Monitor,
   CheckCircle2,
+  Cpu,
 } from 'lucide-react';
 import { AppSettings, DEFAULT_SETTINGS, ScanLevel, ThemeMode } from '../services/preferences';
 
@@ -111,6 +112,24 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             className="rounded border-border text-primary focus:ring-0 w-4 h-4 flex-shrink-0"
           />
         </label>
+
+        <label className="flex items-center justify-between gap-3 p-3 bg-surface rounded-xl border border-border cursor-pointer hover:border-primary/40 transition-colors">
+          <div>
+            <p className="text-xs font-semibold text-text-primary flex items-center space-x-1.5">
+              <Cpu className="w-3.5 h-3.5 text-secondary" />
+              <span>Simple Low-Resource UI Mode</span>
+            </p>
+            <p className="text-[11px] text-text-muted">
+              Minimizes animations, blur effects, and background scanning to use less RAM and CPU.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.lowResourceMode}
+            onChange={(e) => onChange({ lowResourceMode: e.target.checked })}
+            className="rounded border-border text-primary focus:ring-0 w-4 h-4 flex-shrink-0"
+          />
+        </label>
       </div>
 
       {/* Safety & Backups */}
@@ -120,18 +139,33 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <span>Safety &amp; Restoration Policies</span>
         </div>
 
-        <div className="space-y-3 pt-2 text-xs">
+        <div className="space-y-3 pt-1 text-xs">
           <label className="flex items-center justify-between gap-3 p-3 bg-surface rounded-xl border border-border cursor-pointer hover:border-secondary/40 transition-colors">
             <div>
               <p className="font-semibold text-text-primary">Automatic System Restore Points</p>
               <p className="text-[11px] text-text-muted">
-                Create a Windows System Restore Point prior to running uninstallers
+                Create a Windows System Restore Point prior to running uninstallers (can also be toggled per uninstall)
               </p>
             </div>
             <input
               type="checkbox"
               checked={settings.autoRestorePoint}
               onChange={(e) => onChange({ autoRestorePoint: e.target.checked })}
+              className="rounded border-border text-primary focus:ring-0 w-4 h-4 flex-shrink-0"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-3 p-3 bg-surface rounded-xl border border-border cursor-pointer hover:border-secondary/40 transition-colors">
+            <div>
+              <p className="font-semibold text-text-primary">Automate Uninstaller Prompts</p>
+              <p className="text-[11px] text-text-muted">
+                Automatically click Next / Yes / Uninstall on non-silent wizards during quiet or batch removal
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.autoClickInstallerUi}
+              onChange={(e) => onChange({ autoClickInstallerUi: e.target.checked })}
               className="rounded border-border text-primary focus:ring-0 w-4 h-4 flex-shrink-0"
             />
           </label>

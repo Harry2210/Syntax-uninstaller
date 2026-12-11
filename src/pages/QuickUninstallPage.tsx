@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { InstalledApp } from '../types';
 import { api } from '../services/api';
+import { loadSettings } from '../services/preferences';
 import { FastForward, Search, ShieldCheck, Zap, CheckCircle2 } from 'lucide-react';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ProgressDialog, UninstallationStep } from '../components/common/ProgressDialog';
@@ -23,6 +24,7 @@ export const QuickUninstallPage: React.FC<QuickUninstallPageProps> = ({
   const [steps, setSteps] = useState<UninstallationStep[]>([]);
   const [stepIdx, setStepIdx] = useState(0);
   const [canClose, setCanClose] = useState(false);
+  const [createRestore, setCreateRestore] = useState<boolean>(() => loadSettings().autoRestorePoint);
 
   const filtered = apps.filter(
     (a) =>
@@ -44,23 +46,34 @@ export const QuickUninstallPage: React.FC<QuickUninstallPageProps> = ({
     setStepIdx(0);
 
     try {
-      // Step 1: Silent flag prep
-      await new Promise((r) => setTimeout(r, 600));
+      if (createRestore) {
+        await api.createRestorePoint(`Quick Uninstall: ${app.name}`).catch(() => {});
+      }
+      // Step 1: Close running processes locking app files
+      try {
+        const procs = await api.checkAppProcesses(app.name, app.install_location);
+        for (const p of procs) {
+          await api.killAppProcess(p.pid).catch(() => {});
+        }
+      } catch {}
       setSteps((prev) =>
         prev.map((s, idx) => (idx === 0 ? { ...s, state: 'completed' } : idx === 1 ? { ...s, state: 'in-progress' } : s))
       );
       setStepIdx(1);
 
-      // Step 2: Run quiet uninstaller
+      // Step 2: Run quiet uninstaller (with UI automation setting)
+      const { autoClickInstallerUi } = loadSettings();
       const cmd = app.quiet_uninstall_string || app.uninstall_string;
-      await api.runUninstaller(cmd, true);
+      if (cmd) {
+        await api.runUninstaller(cmd, true, autoClickInstallerUi);
+      }
       setSteps((prev) =>
         prev.map((s, idx) => (idx === 1 ? { ...s, state: 'completed' } : idx === 2 ? { ...s, state: 'in-progress' } : s))
       );
       setStepIdx(2);
 
-      // Step 3: Auto leftover sweep
-      const leftovers = await api.scanLeftovers(app.name, app.publisher, app.install_location, 'Safe');
+      // Step 3: Maximum Deep Clean leftover sweep
+      const leftovers = await api.scanLeftovers(app.name, app.publisher, app.install_location, 'Aggressive');
       const [count, bytes] = await api.removeLeftovers(leftovers);
       setSteps((prev) =>
         prev.map((s, idx) => (idx === 2 ? { ...s, state: 'completed' } : s))
@@ -82,7 +95,7 @@ export const QuickUninstallPage: React.FC<QuickUninstallPageProps> = ({
 
   return (
     <div className="space-y-4 pb-12 animate-fade-in max-w-5xl">
-      <div className="p-4 bg-primary/10 border border-primary/25 rounded-2xl flex items-center justify-between">
+      <div className="p-4 bg-primary/10 border border-primary/25 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
           <div className="p-2.5 bg-primary/20 text-primary rounded-xl">
             <FastForward className="w-5 h-5" />
@@ -90,10 +103,19 @@ export const QuickUninstallPage: React.FC<QuickUninstallPageProps> = ({
           <div>
             <h3 className="text-sm font-bold text-text-primary">Automated Quick Uninstaller</h3>
             <p className="text-xs text-text-secondary mt-0.5">
-              Click any application below to immediately invoke its silent uninstaller and automatically sweep safe leftover files.
+              Click any application below to run its silent uninstaller and sweep leftover files.
             </p>
           </div>
         </div>
+        <label className="flex items-center space-x-2 text-xs text-text-primary cursor-pointer bg-card border border-border rounded-xl px-3 py-1.5 flex-shrink-0">
+          <input
+            type="checkbox"
+            checked={createRestore}
+            onChange={(e) => setCreateRestore(e.target.checked)}
+            className="rounded border-border text-primary focus:ring-0"
+          />
+          <span>Create Restore Point</span>
+        </label>
       </div>
 
       <div className="relative w-full max-w-md">

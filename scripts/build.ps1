@@ -34,9 +34,19 @@ if ($LASTEXITCODE -ne 0) {
 # The MinGW toolchain location is only added when it actually exists; the MSVC
 # toolchain (Visual Studio Build Tools) works without it.
 Write-Host "`n[3/4] Compiling the Rust backend and packaging the desktop app..." -ForegroundColor Yellow
-$gccBin = "C:\Users\hario\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin"
-if (Test-Path $gccBin) {
-    $env:Path = "$gccBin;$env:USERPROFILE\.cargo\bin;$env:Path"
+$gccCandidates = @(
+    "C:\mingw64\bin",
+    (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin")
+)
+foreach ($gccBin in $gccCandidates) {
+    if (Test-Path $gccBin) {
+        $env:Path = "$gccBin;$env:Path"
+        break
+    }
+}
+$cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+if (Test-Path $cargoBin) {
+    $env:Path = "$cargoBin;$env:Path"
 }
 
 & npm.cmd run tauri build
@@ -61,6 +71,12 @@ if ($builtExe) {
     Copy-Item $builtExe (Join-Path $projectRoot "Syntax-Uninstaller.exe") -Force
     $sizeMb = [math]::Round((Get-Item $builtExe).Length / 1MB, 1)
     Write-Host "Copied $builtExe ($sizeMb MB) -> Syntax-Uninstaller.exe" -ForegroundColor Green
+
+    $wv2Dll = Join-Path (Split-Path -Parent $builtExe) "WebView2Loader.dll"
+    if (Test-Path $wv2Dll) {
+        Copy-Item $wv2Dll (Join-Path $projectRoot "WebView2Loader.dll") -Force
+        Write-Host "Copied WebView2Loader.dll -> repo root" -ForegroundColor Green
+    }
 } else {
     Write-Host "Warning: no release executable was found to copy." -ForegroundColor DarkYellow
 }

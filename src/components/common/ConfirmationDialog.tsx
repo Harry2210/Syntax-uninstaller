@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, X, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, X, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { SystemRestoreStatus } from '../../types';
+
+interface RestorePointControlProps {
+  createRestorePoint: boolean;
+  onToggleRestorePoint: (enabled: boolean) => void;
+  restoreStatus: SystemRestoreStatus | null;
+  onEnableProtection: () => void;
+  enablingProtection?: boolean;
+}
 
 interface ConfirmationDialogProps {
   isOpen: boolean;
@@ -12,6 +21,7 @@ interface ConfirmationDialogProps {
   isDangerous?: boolean;
   isDanger?: boolean;
   requireCheckbox?: boolean;
+  restorePointControl?: RestorePointControlProps;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -27,6 +37,7 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   isDangerous,
   isDanger,
   requireCheckbox = false,
+  restorePointControl,
   onConfirm,
   onCancel,
 }) => {
@@ -104,6 +115,48 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
                 I understand this operation is irreversible and accept the system changes.
               </span>
             </label>
+          )}
+
+          {restorePointControl && (
+            <div className="p-3 rounded-xl bg-surface border border-border space-y-2">
+              <label className="flex items-start space-x-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={restorePointControl.createRestorePoint}
+                  onChange={(e) => restorePointControl.onToggleRestorePoint(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded border-border bg-card text-primary focus:ring-0"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center space-x-1.5 text-xs font-semibold text-text-primary">
+                    <ShieldCheck className="w-3.5 h-3.5 text-secondary" />
+                    <span>Create System Restore Point before uninstalling</span>
+                  </div>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    {restorePointControl.restoreStatus
+                      ? restorePointControl.restoreStatus.enabled
+                        ? `Windows System Protection is ON (${restorePointControl.restoreStatus.system_drive}).`
+                        : `Windows System Protection is OFF (${restorePointControl.restoreStatus.system_drive}). Turn it on to enable restore snapshots.`
+                      : 'Allows rolling back Windows registry & system changes if needed.'}
+                  </p>
+                </div>
+              </label>
+
+              {restorePointControl.restoreStatus && !restorePointControl.restoreStatus.enabled && (
+                <div className="flex items-center justify-between pt-1 pl-7">
+                  <span className="text-[11px] text-amber-400">
+                    System Protection is currently turned off in Windows.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={restorePointControl.enablingProtection}
+                    onClick={restorePointControl.onEnableProtection}
+                    className="px-2.5 py-1 rounded-lg bg-secondary/20 hover:bg-secondary/30 text-secondary border border-secondary/30 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {restorePointControl.enablingProtection ? 'Turning On...' : 'Turn On System Protection'}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
 

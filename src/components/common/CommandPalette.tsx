@@ -18,17 +18,10 @@ interface Entry {
   group: string;
 }
 
-const GENERAL_PAGES: PageId[] = ['dashboard', 'notifications', 'settings', 'about'];
+const GENERAL_PAGES: PageId[] = ['notifications', 'settings', 'about'];
 
 function buildEntries(): Entry[] {
   const entries: Entry[] = [];
-
-  entries.push({
-    id: 'dashboard',
-    title: PAGE_META.dashboard.title,
-    subtitle: PAGE_META.dashboard.subtitle,
-    group: 'Overview & Help',
-  });
 
   (Object.keys(HUB_CONFIG) as HubId[]).forEach((hubId) => {
     const meta = HUB_CONFIG[hubId];
@@ -42,7 +35,7 @@ function buildEntries(): Entry[] {
     });
   });
 
-  GENERAL_PAGES.filter((p) => p !== 'dashboard').forEach((id) => {
+  GENERAL_PAGES.forEach((id) => {
     entries.push({
       id,
       title: PAGE_META[id].title,

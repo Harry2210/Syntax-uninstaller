@@ -8,10 +8,7 @@ interface SecureDeletePageProps {
 }
 
 export const SecureDeletePage: React.FC<SecureDeletePageProps> = ({ onLogNotification }) => {
-  const [fileList, setFileList] = useState<string[]>([
-    'C:\\Users\\User\\AppData\\Local\\Temp\\confidential_export.csv',
-    'C:\\Users\\User\\AppData\\Local\\Temp\\session_token_cache.tmp',
-  ]);
+  const [fileList, setFileList] = useState<string[]>([]);
   const [inputPath, setInputPath] = useState('');
   const [passes, setPasses] = useState<number>(3);
   const [isShredding, setIsShredding] = useState(false);
@@ -32,13 +29,21 @@ export const SecureDeletePage: React.FC<SecureDeletePageProps> = ({ onLogNotific
     setShowConfirm(false);
     setIsShredding(true);
     try {
-      const [count, bytes] = await api.secureShredFiles(fileList, passes);
-      onLogNotification(
-        'Files Permanently Shredded',
-        `Securely destroyed ${count} files with ${passes}-pass overwrite pattern (${(bytes / 1024).toFixed(0)} KB overwritten).`,
-        'success'
-      );
-      setFileList([]);
+      const [count, bytes, errs] = await api.secureShredFiles(fileList, passes);
+      if (count > 0) {
+        onLogNotification(
+          'Files Permanently Shredded',
+          `Securely destroyed ${count} file(s) with ${passes}-pass overwrite (${(bytes / 1024).toFixed(0)} KB overwritten).${errs.length ? ' Warnings: ' + errs[0] : ''}`,
+          errs.length ? 'warning' : 'success'
+        );
+        setFileList([]);
+      } else {
+        onLogNotification(
+          'Shredding Failed',
+          errs.length ? errs[0] : 'No target files were found or accessible to shred.',
+          'error'
+        );
+      }
     } catch (e: any) {
       onLogNotification('Shredding Error', String(e), 'error');
     } finally {

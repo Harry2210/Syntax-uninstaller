@@ -28,15 +28,19 @@ export const ScheduledTasksPage: React.FC<ScheduledTasksPageProps> = ({
       t.author.toLowerCase().includes(search.toLowerCase())
   );
 
-  const toggleTask = async (taskName: string, currentEnabled: boolean) => {
+  const toggleTask = async (task: ScheduledTaskItem, currentEnabled: boolean) => {
     try {
-      await api.toggleTask(taskName, !currentEnabled);
+      await api.toggleTask(task.name, !currentEnabled, task.path);
       setActiveTasks((prev) =>
-        prev.map((t) => (t.name === taskName ? { ...t, state: currentEnabled ? 'Disabled' : 'Ready' } : t))
+        prev.map((t) =>
+          t.name === task.name && t.path === task.path
+            ? { ...t, state: currentEnabled ? 'Disabled' : 'Ready' }
+            : t
+        )
       );
       onLogNotification(
         'Task State Changed',
-        `Task ${taskName} was ${currentEnabled ? 'disabled' : 'enabled'}.`,
+        `Task ${task.name} was ${currentEnabled ? 'disabled' : 'enabled'}.`,
         'info'
       );
     } catch (e: any) {
@@ -77,10 +81,10 @@ export const ScheduledTasksPage: React.FC<ScheduledTasksPageProps> = ({
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
         {filtered.map((task) => {
-          const isReady = task.state === 'Ready';
+          const isEnabled = task.state !== 'Disabled' && task.state !== 'Unknown';
           return (
             <div
-              key={task.name}
+              key={`${task.path}${task.name}`}
               className="p-4 flex items-center justify-between hover:bg-surface/50 transition-colors text-xs"
             >
               <div className="min-w-0 space-y-0.5">
@@ -89,16 +93,16 @@ export const ScheduledTasksPage: React.FC<ScheduledTasksPageProps> = ({
               </div>
 
               <div className="flex items-center space-x-3">
-                <StatusBadge status={task.state} variant={isReady ? 'success' : 'neutral'} />
+                <StatusBadge status={task.state} variant={isEnabled ? 'success' : 'neutral'} />
                 <button
-                  onClick={() => toggleTask(task.name, isReady)}
+                  onClick={() => toggleTask(task, isEnabled)}
                   className={`px-3 py-1 rounded-lg border text-xs font-medium transition-colors ${
-                    isReady
+                    isEnabled
                       ? 'bg-danger/10 hover:bg-danger/20 text-danger border-danger/30'
                       : 'bg-secondary/15 hover:bg-secondary/25 text-secondary border-secondary/30'
                   }`}
                 >
-                  {isReady ? 'Disable' : 'Enable'}
+                  {isEnabled ? 'Disable' : 'Enable'}
                 </button>
               </div>
             </div>

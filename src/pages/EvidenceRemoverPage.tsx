@@ -1,27 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EyeOff, AlertTriangle, ShieldCheck, Play, HardDrive, Info } from 'lucide-react';
 import { ConfirmationDialog } from '../components/common/ConfirmationDialog';
+import { api } from '../services/api';
+import { DiskInfo } from '../types';
 
 interface EvidenceRemoverPageProps {
   onLogNotification: (title: string, message: string, level: 'info' | 'success' | 'warning' | 'error') => void;
 }
 
 export const EvidenceRemoverPage: React.FC<EvidenceRemoverPageProps> = ({ onLogNotification }) => {
+  const [drives, setDrives] = useState<DiskInfo[]>([]);
   const [selectedDrive, setSelectedDrive] = useState('C:');
   const [wipeMethod, setWipeMethod] = useState<'single' | 'dod'>('single');
   const [isWiping, setIsWiping] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  useEffect(() => {
+    api
+      .getSystemSpecs()
+      .then((specs) => {
+        if (specs?.disks?.length) {
+          setDrives(specs.disks);
+          setSelectedDrive(specs.disks[0].name);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleStartWipe = async () => {
     setShowConfirm(false);
     setIsWiping(true);
-    await new Promise((r) => setTimeout(r, 2000));
-    setIsWiping(false);
-    onLogNotification(
-      'Evidence Sanitization Complete',
-      `Free space sanitization completed for drive ${selectedDrive} using ${wipeMethod === 'dod' ? 'DoD 5220.22-M 3-pass' : 'Pseudorandom 1-pass'}.`,
-      'success'
-    );
+    try {
+      const msg = await api.sanitizeFreeSpace(selectedDrive, wipeMethod);
+      onLogNotification('Evidence Sanitization Complete', msg, 'success');
+    } catch (err: any) {
+      onLogNotification('Sanitization Error', err?.message || String(err), 'error');
+    } finally {
+      setIsWiping(false);
+    }
   };
 
   return (
@@ -74,8 +90,15 @@ export const EvidenceRemoverPage: React.FC<EvidenceRemoverPageProps> = ({ onLogN
               onChange={(e) => setSelectedDrive(e.target.value)}
               className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-primary"
             >
-              <option value="C:">Local Disk (C:) — NTFS</option>
-              <option value="D:">Secondary Storage (D:) — NTFS</option>
+              {drives.length > 0 ? (
+                drives.map((d) => (
+                  <option key={d.name} value={d.name}>
+                    Local Disk ({d.name}) — {d.file_system} ({(d.available_space_bytes / (1024 ** 3)).toFixed(1)} GB free)
+                  </option>
+                ))
+              ) : (
+                <option value="C:">Local Disk (C:) — NTFS</option>
+              )}
             </select>
           </div>
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { InstalledApp } from '../types';
 import { api } from '../services/api';
+import { loadSettings } from '../services/preferences';
 import { CheckSquare, Search, Play, Pause, Trash2, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { ApplicationIcon } from '../components/common/ApplicationIcon';
@@ -27,6 +28,7 @@ export const MultipleUninstallPage: React.FC<MultipleUninstallPageProps> = ({
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [activeQueueIndex, setActiveQueueIndex] = useState(-1);
+  const [createRestore, setCreateRestore] = useState<boolean>(() => loadSettings().autoRestorePoint);
 
   const filtered = apps.filter((a) =>
     a.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -52,6 +54,11 @@ export const MultipleUninstallPage: React.FC<MultipleUninstallPageProps> = ({
     setQueue(initialQueue);
     setIsRunning(true);
 
+    const { autoClickInstallerUi } = loadSettings();
+    if (createRestore) {
+      await api.createRestorePoint(`Batch Uninstall (${selectedApps.length} apps)`).catch(() => {});
+    }
+
     for (let i = 0; i < initialQueue.length; i++) {
       setActiveQueueIndex(i);
       setQueue((prev) =>
@@ -60,9 +67,16 @@ export const MultipleUninstallPage: React.FC<MultipleUninstallPageProps> = ({
 
       const target = initialQueue[i].app;
       try {
-        // Run uninstaller sequentially
-        await api.runUninstaller(target.quiet_uninstall_string || target.uninstall_string, true);
-        const leftovers = await api.scanLeftovers(target.name, target.publisher, target.install_location, 'Safe');
+        // Close running processes, run uninstaller sequentially, then Maximum Deep Clean leftovers
+        const procs = await api.checkAppProcesses(target.name, target.install_location).catch(() => []);
+        for (const p of procs) {
+          await api.killAppProcess(p.pid).catch(() => {});
+        }
+        const cmd = target.quiet_uninstall_string || target.uninstall_string;
+        if (cmd) {
+          await api.runUninstaller(cmd, true, autoClickInstallerUi);
+        }
+        const leftovers = await api.scanLeftovers(target.name, target.publisher, target.install_location, 'Aggressive');
         const [count] = await api.removeLeftovers(leftovers);
 
         setQueue((prev) =>
@@ -104,14 +118,26 @@ export const MultipleUninstallPage: React.FC<MultipleUninstallPageProps> = ({
           </div>
         </div>
 
-        <button
-          disabled={selectedIds.size === 0 || isRunning}
-          onClick={startBatchRemoval}
-          className="flex items-center space-x-2 px-5 py-2.5 bg-danger hover:bg-rose-600 disabled:opacity-40 text-white text-xs font-bold rounded-xl shadow-lg transition-all"
-        >
-          <Play className="w-4 h-4 fill-current" />
-          <span>Uninstall Queue ({selectedIds.size})</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          <label className="flex items-center space-x-2 text-xs text-text-primary cursor-pointer bg-surface border border-border rounded-xl px-3 py-2">
+            <input
+              type="checkbox"
+              checked={createRestore}
+              onChange={(e) => setCreateRestore(e.target.checked)}
+              className="rounded border-border text-primary focus:ring-0"
+            />
+            <span>Create Restore Point</span>
+          </label>
+
+          <button
+            disabled={selectedIds.size === 0 || isRunning}
+            onClick={startBatchRemoval}
+            className="flex items-center space-x-2 px-5 py-2.5 bg-danger hover:bg-rose-600 disabled:opacity-40 text-white text-xs font-bold rounded-xl transition-colors"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            <span>Uninstall Queue ({selectedIds.size})</span>
+          </button>
+        </div>
       </div>
 
       {/* Progress Queue Card if active */}
@@ -128,7 +154,7 @@ export const MultipleUninstallPage: React.FC<MultipleUninstallPageProps> = ({
               >
                 <div className="flex items-center space-x-3">
                   {item.status === 'pending' && <Clock className="w-4 h-4 text-text-muted" />}
-                  {item.status === 'processing' && <span className="w-2 h-2 rounded-full bg-primary animate-ping" />}
+                  {item.status === 'processing' && <span className="w-2 h-2 rounded-full bg-primary" />}
                   {item.status === 'completed' && <CheckCircle2 className="w-4 h-4 text-secondary" />}
                   {item.status === 'error' && <AlertCircle className="w-4 h-4 text-danger" />}
                   <ApplicationIcon name={item.app.name} publisher={item.app.publisher} iconPath={item.app.display_icon} size="sm" />

@@ -75,6 +75,43 @@ assert.strictEqual(classifyLeftover('AppData\\Vendor\\App', false, true), 'Safe'
 assert.strictEqual(classifyLeftover('AppData\\Vendor', true, false), 'Advanced');
 console.log('✓ Test 4 Passed: Leftover scanner tier classification rules verified');
 
+// 4. Sift4 Edit Distance & Confidence Scaling Verification
+function sift4SimplestDistance(s1, s2, maxOffset = 1) {
+  if (!s1.length) return s2.length;
+  if (!s2.length) return s1.length;
+  let c1 = 0, c2 = 0, lcss = 0, localCs = 0;
+  while (c1 < s1.length && c2 < s2.length) {
+    if (s1[c1] === s2[c2]) {
+      localCs++;
+    } else {
+      lcss += localCs;
+      localCs = 0;
+      if (c1 !== c2) c1 = c2 = Math.min(c1, c2);
+      for (let i = 0; i < maxOffset && (c1 + i < s1.length || c2 + i < s2.length); i++) {
+        if (c1 + i < s1.length && s1[c1 + i] === s2[c2]) {
+          c1 += i - 1;
+          c2--;
+          break;
+        }
+        if (c2 + i < s2.length && s1[c1] === s2[c2 + i]) {
+          c1--;
+          c2 += i - 1;
+          break;
+        }
+      }
+    }
+    c1++;
+    c2++;
+  }
+  lcss += localCs;
+  return Math.max(s1.length, s2.length) - lcss;
+}
+
+assert.strictEqual(sift4SimplestDistance('notepad++', 'notepad++', 1), 0);
+assert.strictEqual(sift4SimplestDistance('vscode', 'vscod', 1), 1);
+assert.ok(sift4SimplestDistance('discord', 'chrome', 1) >= 5);
+console.log('✓ Test 5 Passed: Sift4 edit distance calculation verified');
+
 console.log('------------------------------------------------------------');
 console.log('All automated verification checks PASSED successfully!');
 console.log('------------------------------------------------------------');

@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { Cpu, Search, Trash2, Shield, FolderOpen, Power, RefreshCw, Activity, Zap, CheckCircle2 } from 'lucide-react';
 import { ConfirmationDialog } from '../components/common/ConfirmationDialog';
 import { LaserScanline } from '../components/common/ProcessAnimation';
+import { ApplicationIcon } from '../components/common/ApplicationIcon';
 
 interface ProcessManagerPageProps {
   processes: ProcessInfo[];
@@ -135,11 +136,7 @@ export const ProcessManagerPage: React.FC<ProcessManagerPageProps> = ({
               className="p-3.5 flex items-center justify-between hover:bg-surface/50 transition-colors text-xs group"
             >
               <div className="flex items-center space-x-3.5 min-w-0">
-                {/* Live pulsing dot indicator */}
-                <div className="relative flex items-center justify-center flex-shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-secondary" />
-                  <span className="absolute w-3.5 h-3.5 rounded-full bg-secondary/30 animate-ping" />
-                </div>
+                <ApplicationIcon name={proc.name} iconPath={proc.exe_path} size="sm" />
 
                 <span className="w-12 font-mono text-[11px] text-text-muted flex-shrink-0">
                   PID {proc.pid}

@@ -22,9 +22,7 @@ export const BrowserCleanerPage: React.FC<BrowserCleanerPageProps> = ({
     setIsLoading(true);
     try {
       const items = await api.scanBrowserTraces();
-      if (items && items.length > 0) {
-        setCategories(items.map((i) => ({ ...i, selected: !i.id.includes('cookie') })));
-      }
+      setCategories((items || []).map((i) => ({ ...i, selected: !i.id.includes('cookie') })));
     } catch (err) {
       console.error('Failed to scan browser traces:', err);
     } finally {
@@ -50,12 +48,10 @@ export const BrowserCleanerPage: React.FC<BrowserCleanerPageProps> = ({
       const [count, bytes] = await api.cleanFiles(allPaths);
       onLogNotification(
         'Browser Data Cleaned',
-        `Cleaned browser cache and history, freeing ${(bytes / (1024 * 1024)).toFixed(1)} MB.`,
+        `Cleaned ${count} browser cache items, freeing ${(bytes / (1024 * 1024)).toFixed(1)} MB.`,
         'success'
       );
-      setCategories((prev) =>
-        prev.map((c) => (c.selected ? { ...c, file_count: 0, total_size_bytes: 0 } : c))
-      );
+      await loadTraces();
       onRefresh();
     } finally {
       setIsCleaning(false);

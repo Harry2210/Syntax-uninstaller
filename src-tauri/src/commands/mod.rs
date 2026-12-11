@@ -72,9 +72,17 @@ pub async fn uninstall_windows_app(package_full_name: String) -> Result<(), Stri
 }
 
 #[tauri::command]
-pub async fn run_uninstaller(cmd: String, quiet: bool) -> Result<i32, String> {
+pub async fn run_uninstaller(
+    cmd: String,
+    quiet: bool,
+    automate_ui: Option<bool>,
+) -> Result<i32, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        uninstaller::execute_uninstaller_command(&cmd, quiet)
+        uninstaller::execute_uninstaller_command_with_options(
+            &cmd,
+            quiet,
+            automate_ui.unwrap_or(quiet),
+        )
     })
     .await
     .map_err(|e| format!("Background task failed: {}", e))?
@@ -97,12 +105,81 @@ pub async fn kill_app_process(pid: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn get_system_restore_status() -> uninstaller::SystemRestoreStatus {
+    tauri::async_runtime::spawn_blocking(uninstaller::get_system_restore_status)
+        .await
+        .unwrap_or_else(|_| uninstaller::SystemRestoreStatus {
+            enabled: false,
+            system_drive: "C:".to_string(),
+            protection_status: "Unknown".to_string(),
+            message: "Unable to query Windows System Protection status.".to_string(),
+        })
+}
+
+#[tauri::command]
+pub async fn set_system_restore_enabled(
+    enabled: bool,
+    drive: Option<String>,
+) -> Result<uninstaller::SystemRestoreStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        uninstaller::set_system_restore_enabled(enabled, drive.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
 pub async fn create_restore_point(description: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         uninstaller::create_system_restore_point(&description)
     })
     .await
     .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn scan_program_files_orphans() -> Vec<LeftoverItem> {
+    tauri::async_runtime::spawn_blocking(leftover_scanner::scan_program_files_orphans)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn get_windows_optional_features() -> Vec<InstalledApp> {
+    tauri::async_runtime::spawn_blocking(applications::get_windows_optional_features)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn verify_app_certificate(
+    install_location: String,
+    uninstall_string: String,
+) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !install_location.trim().is_empty() {
+            let dir = std::path::Path::new(install_location.trim().trim_matches('"'));
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for entry in entries.filter_map(|e| e.ok()).take(12) {
+                    let p = entry.path();
+                    if p.extension()
+                        .and_then(|e| e.to_str())
+                        .map(|e| e.eq_ignore_ascii_case("exe"))
+                        .unwrap_or(false)
+                    {
+                        if let Some(signer) =
+                            applications::verify_executable_certificate(&p.to_string_lossy())
+                        {
+                            return Some(signer);
+                        }
+                    }
+                }
+            }
+        }
+        applications::verify_executable_certificate(&uninstall_string)
+    })
+    .await
+    .unwrap_or(None)
 }
 
 #[tauri::command]
@@ -174,9 +251,13 @@ pub async fn get_scheduled_tasks() -> Vec<ScheduledTaskItem> {
 }
 
 #[tauri::command]
-pub async fn toggle_task(task_name: String, enable: bool) -> Result<(), String> {
+pub async fn toggle_task(
+    task_name: String,
+    enable: bool,
+    task_path: Option<String>,
+) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        scheduled_tasks::toggle_scheduled_task(&task_name, enable)
+        scheduled_tasks::toggle_scheduled_task(&task_name, enable, task_path.as_deref())
     })
     .await
     .map_err(|e| format!("Background task failed: {}", e))?
@@ -249,6 +330,13 @@ pub async fn secure_delete_files(
 }
 
 #[tauri::command]
+pub async fn sanitize_free_space(drive: String, method: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || cleaner::sanitize_free_space(&drive, &method))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
 pub async fn get_windows_tools() -> Vec<WinTool> {
     tools::get_available_tools()
 }
@@ -282,6 +370,20 @@ pub async fn backup_registry_key(
 #[tauri::command]
 pub async fn restore_registry_backup(file_path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || backup::restore_registry_backup(&file_path))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn list_backups() -> Vec<BackupRecord> {
+    tauri::async_runtime::spawn_blocking(backup::list_backups)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn delete_backup(file_path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || backup::delete_backup(&file_path))
         .await
         .map_err(|e| format!("Background task failed: {}", e))?
 }
@@ -375,7 +477,9 @@ pub async fn get_application_icon(icon_path: String) -> Option<String> {
 
 #[tauri::command]
 pub async fn get_debloat_items() -> Vec<DebloatItem> {
-    debloater::get_debloat_items()
+    tauri::async_runtime::spawn_blocking(debloater::get_debloat_items)
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -577,14 +681,8 @@ pub fn window_minimize(window: tauri::Window) {
 }
 
 #[tauri::command]
-pub fn window_toggle_maximize(window: tauri::Window) {
-    if let Ok(is_max) = window.is_maximized() {
-        if is_max {
-            let _ = window.unmaximize();
-        } else {
-            let _ = window.maximize();
-        }
-    }
+pub fn window_toggle_maximize(_window: tauri::Window) {
+    // Fixed-size half-screen window: maximize is intentionally disabled
 }
 
 #[tauri::command]
@@ -678,18 +776,43 @@ pub async fn download_and_install_update(
             "app-update-progress",
             serde_json::json!({
                 "percent": 85,
-                "status": "Launching updated installer..."
+                "status": "Installing update silently..."
             }),
         );
 
-        // Execute the installer
+        let current_pid = std::process::id();
+        let current_exe = std::env::current_exe()
+            .ok()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let ps_installer = installer_str.replace('\'', "''");
+        let ps_exe = current_exe.replace('\'', "''");
+
+        // Wait for this process to exit and unlock files, run NSIS installer silently (/S),
+        // delete the temporary setup package, and relaunch the updated app automatically.
+        let ps_updater = format!(
+            "$ErrorActionPreference = 'SilentlyContinue'; \
+             Wait-Process -Id {pid} -Timeout 15; \
+             Start-Sleep -Milliseconds 300; \
+             Start-Process -FilePath '{installer}' -ArgumentList '/S' -Wait -NoNewWindow; \
+             Remove-Item -LiteralPath '{installer}' -Force; \
+             $target = '{exe}'; \
+             if (-not $target -or -not (Test-Path -LiteralPath $target)) {{ \
+               $target = Join-Path $env:ProgramFiles 'Syntax Uninstaller\\Syntax Uninstaller.exe'; \
+             }}; \
+             if (Test-Path -LiteralPath $target) {{ Start-Process -FilePath $target }}",
+            pid = current_pid,
+            installer = ps_installer,
+            exe = ps_exe
+        );
+
         let mut spawn_cmd = std::process::Command::new("powershell");
         spawn_cmd.args([
             "-NoProfile",
             "-WindowStyle",
             "Hidden",
             "-Command",
-            &format!("Start-Process -FilePath '{}'", installer_str),
+            &ps_updater,
         ]);
         #[cfg(windows)]
         spawn_cmd.creation_flags(0x0800_0000);
@@ -703,11 +826,11 @@ pub async fn download_and_install_update(
             "app-update-progress",
             serde_json::json!({
                 "percent": 100,
-                "status": "Update launched! Restarting..."
+                "status": "Applying update & restarting..."
             }),
         );
 
-        std::thread::sleep(std::time::Duration::from_millis(800));
+        std::thread::sleep(std::time::Duration::from_millis(500));
         std::process::exit(0);
     })
     .await

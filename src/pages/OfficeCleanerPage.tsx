@@ -22,9 +22,7 @@ export const OfficeCleanerPage: React.FC<OfficeCleanerPageProps> = ({
     setIsLoading(true);
     try {
       const items = await api.scanOfficeTraces();
-      if (items && items.length > 0) {
-        setCategories(items.map((i) => ({ ...i, selected: true })));
-      }
+      setCategories((items || []).map((i) => ({ ...i, selected: true })));
     } catch (err) {
       console.error('Failed to scan office traces:', err);
     } finally {
@@ -50,12 +48,10 @@ export const OfficeCleanerPage: React.FC<OfficeCleanerPageProps> = ({
       const [count, bytes] = await api.cleanFiles(allPaths);
       onLogNotification(
         'Office Caches Cleaned',
-        `Cleaned Microsoft Office temporary files and synchronization caches.`,
+        `Cleaned ${count} Microsoft Office temporary files (${(bytes / (1024 * 1024)).toFixed(1)} MB freed).`,
         'success'
       );
-      setCategories((prev) =>
-        prev.map((c) => (c.selected ? { ...c, file_count: 0, total_size_bytes: 0 } : c))
-      );
+      await loadTraces();
       onRefresh();
     } finally {
       setIsCleaning(false);

@@ -32,7 +32,6 @@ import {
   saveSettings,
   watchSystemTheme,
 } from './services/preferences';
-import { windowsAppToInstalledApp } from './services/appMerge';
 
 /*
  * PERFORMANCE: every page is now its own JavaScript chunk.
@@ -40,7 +39,6 @@ import { windowsAppToInstalledApp } from './services/appMerge';
  * script that had to be parsed before anything appeared on screen.
  * Vite splits them automatically thanks to these dynamic imports.
  */
-const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const AllProgramsPage = lazy(() => import('./pages/AllProgramsPage').then((m) => ({ default: m.AllProgramsPage })));
 const WindowsAppsPage = lazy(() => import('./pages/WindowsAppsPage').then((m) => ({ default: m.WindowsAppsPage })));
 const ForcedUninstallPage = lazy(() => import('./pages/ForcedUninstallPage').then((m) => ({ default: m.ForcedUninstallPage })));
@@ -89,7 +87,7 @@ function whenIdle(cb: () => void): number {
 }
 
 export const App: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<PageId>('dashboard');
+  const [currentPage, setCurrentPage] = useState<PageId>('all-programs');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingApps, setIsLoadingApps] = useState(true);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -227,21 +225,20 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  /** Fast, high-visibility data: apps + hardware + processes. */
+  const loadedPagesRef = useRef<Set<string>>(new Set());
+
+  /** Fast startup scan: only hardware summary + installed programs. */
   const loadPrimaryData = useCallback(async () => {
     setIsLoadingApps(true);
     try {
-      const [specsRes, appsRes, processesRes] = await Promise.allSettled([
+      const [specsRes, appsRes] = await Promise.allSettled([
         api.getSystemSpecs(),
         api.getInstalledApps(),
-        api.getProcesses(),
       ]);
 
       if (specsRes.status === 'fulfilled') setSpecs(specsRes.value);
       if (appsRes.status === 'fulfilled') setApps(appsRes.value);
-      if (processesRes.status === 'fulfilled') setProcesses(processesRes.value);
 
-      // Surface a real problem instead of silently showing an empty app
       if (appsRes.status === 'rejected') {
         setBootError('The native scanning engine did not respond. Some lists may be empty.');
       } else {
@@ -252,48 +249,64 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  /** Slower scans (PowerShell / registry) are deferred until the UI is idle. */
-  const loadBackgroundData = useCallback(async () => {
-    const results = await Promise.allSettled([
-      api.getWindowsApps(),
-      api.getStartupItems(),
-      api.getServices(),
-      api.getScheduledTasks(),
-      api.getBrowserExtensions(),
-    ]);
+  /** Lazy per-page loader so heavy scans only run when the user visits that page. */
+  const loadDataForPage = useCallback(async (page: PageId, force = false) => {
+    if (!force && loadedPagesRef.current.has(page)) return;
+    loadedPagesRef.current.add(page);
 
-    if (results[0].status === 'fulfilled') setWindowsApps(results[0].value);
-    if (results[1].status === 'fulfilled') setStartupItems(results[1].value);
-    if (results[2].status === 'fulfilled') setServices(results[2].value);
-    if (results[3].status === 'fulfilled') setScheduledTasks(results[3].value);
-    if (results[4].status === 'fulfilled') setExtensions(results[4].value);
+    if (page === 'all-programs' || page === 'windows-apps') {
+      const res = await api.getWindowsApps().catch(() => null);
+      if (res) setWindowsApps(res);
+    } else if (page === 'startup-manager') {
+      const res = await api.getStartupItems().catch(() => null);
+      if (res) setStartupItems(res);
+    } else if (page === 'services-manager') {
+      const res = await api.getServices().catch(() => null);
+      if (res) setServices(res);
+    } else if (page === 'scheduled-tasks') {
+      const res = await api.getScheduledTasks().catch(() => null);
+      if (res) setScheduledTasks(res);
+    } else if (page === 'process-manager') {
+      const res = await api.getProcesses().catch(() => null);
+      if (res) setProcesses(res);
+    } else if (page === 'browser-extensions') {
+      const res = await api.getBrowserExtensions().catch(() => null);
+      if (res) setExtensions(res);
+    } else if (page === 'junk-cleaner') {
+      const res = await api.scanJunkFiles().catch(() => null);
+      if (res) setJunkCategories(res);
+    }
   }, []);
 
   const loadAllData = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([loadPrimaryData(), loadBackgroundData()]);
+      await loadPrimaryData();
+      await loadDataForPage(currentPage, true);
     } finally {
       setIsRefreshing(false);
     }
-  }, [loadPrimaryData, loadBackgroundData]);
+  }, [loadPrimaryData, loadDataForPage, currentPage]);
 
   useEffect(() => {
     let cancelled = false;
-
     const boot = async () => {
       await loadPrimaryData();
-      if (cancelled) return;
-      whenIdle(() => {
-        if (!cancelled) loadBackgroundData();
-      });
+      if (!cancelled && !settings.lowResourceMode) {
+        whenIdle(() => {
+          if (!cancelled) loadDataForPage('windows-apps');
+        });
+      }
     };
-
     boot();
     return () => {
       cancelled = true;
     };
-  }, [loadPrimaryData, loadBackgroundData]);
+  }, [loadPrimaryData, loadDataForPage, settings.lowResourceMode]);
+
+  useEffect(() => {
+    loadDataForPage(currentPage);
+  }, [currentPage, loadDataForPage]);
 
   // First-run tour, shown after the first paint so it never blocks startup.
   useEffect(() => {
@@ -345,48 +358,17 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [loadAllData]);
 
-  const totalJunkBytes = useMemo(
-    () => junkCategories.reduce((acc, c) => acc + c.total_size_bytes, 0),
-    [junkCategories]
-  );
-
-  /**
-   * Registry apps + Windows Store (MSIX) packages in a single list, so modern
-   * apps such as Claude appear in the Uninstaller instead of only on the
-   * Windows Apps page.
-   */
-  const allApps = useMemo(
-    () =>
-      [...apps, ...windowsApps.map(windowsAppToInstalledApp)].sort((a, b) =>
-        a.name.localeCompare(b.name)
-      ),
-    [apps, windowsApps]
-  );
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
-  const pageTransition = prefersReducedMotion
+  const disableAnimations = prefersReducedMotion || settings.lowResourceMode;
+
+  const pageTransition = disableAnimations
     ? { initial: { opacity: 1 }, animate: { opacity: 1 } }
     : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } };
 
   const renderCurrentPage = () => {
     switch (currentPage) {
       case 'dashboard':
-        return (
-          <DashboardPage
-            onNavigate={navigate}
-            specs={specs}
-            apps={allApps}
-            windowsApps={windowsApps}
-            startupItems={startupItems}
-            services={services}
-            processes={processes}
-            junkCategories={junkCategories}
-            totalJunkBytes={totalJunkBytes}
-            onRefresh={loadAllData}
-            onLogNotification={addNotification}
-            bootError={bootError}
-          />
-        );
       case 'all-programs':
         return (
           <AllProgramsPage
@@ -477,7 +459,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0A0E1A] text-text-primary antialiased font-sans select-none relative">
+    <div className="flex flex-col h-screen w-screen overflow-hidden rounded-2xl border border-border bg-background text-text-primary antialiased font-sans select-none relative">
       {/* Sleek Custom Windows 11 TitleBar */}
       <TitleBar
         availableUpdate={availableUpdate}
@@ -492,28 +474,39 @@ export const App: React.FC = () => {
           unreadNotificationsCount={unreadCount}
         />
 
-        {/* Large Rounded Dark Glass Container matching reference screenshot */}
+        {/* Theme-aware Content Container */}
         <main
           ref={mainRef}
-          className="flex-1 overflow-y-auto m-2 mr-3 mb-2.5 p-6 rounded-3xl bg-[#0D1322]/95 border border-white/[0.06] shadow-2xl relative"
+          className="flex-1 overflow-y-auto m-2 mr-3 mb-2.5 p-6 rounded-2xl bg-card border border-border shadow-sm relative"
         >
+          {bootError && (
+            <div className="mb-4 px-4 py-2.5 rounded-xl border border-warning/30 bg-warning/10 text-xs text-warning flex items-center justify-between">
+              <span>{bootError}</span>
+              <button
+                onClick={loadAllData}
+                className="underline font-semibold ml-3 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {/* Top Banner when a new update is found via GitHub Gist */}
           {availableUpdate && !hasDismissedUpdateBanner && (
-            <div className="mb-5 p-3.5 bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-transparent border border-emerald-500/30 rounded-2xl flex items-center justify-between text-xs animate-fade-in shadow-xl shadow-emerald-500/5 relative z-20">
+            <div className="mb-5 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-between text-xs relative z-20">
               <div className="flex items-center space-x-3">
-                <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl flex-shrink-0">
-                  <Sparkles className="w-4 h-4 animate-spin-slow" />
+                <div className="p-2 bg-emerald-500/20 text-emerald-500 rounded-xl flex-shrink-0">
+                  <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
-                    <p className="font-bold text-white tracking-wide">
+                    <p className="font-bold text-text-primary tracking-wide">
                       Syntax Uninstaller v{availableUpdate.version} is now available!
                     </p>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 font-bold border border-emerald-500/30">
                       New Release
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-300 mt-0.5">
+                  <p className="text-[11px] text-text-secondary mt-0.5">
                     {availableUpdate.name || 'A newer version with enhancements and fixes is ready for download.'}
                   </p>
                 </div>
@@ -522,14 +515,14 @@ export const App: React.FC = () => {
               <div className="flex items-center space-x-2 flex-shrink-0">
                 <button
                   onClick={() => setIsUpdateModalOpen(true)}
-                  className="flex items-center space-x-1.5 px-4 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold rounded-xl shadow-md shadow-emerald-500/20 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                  className="flex items-center space-x-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Update Now</span>
                 </button>
                 <button
                   onClick={() => setHasDismissedUpdateBanner(true)}
-                  className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-surface transition-colors cursor-pointer"
                   title="Dismiss banner"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -538,18 +531,22 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          <motion.div
-            key={currentPage}
-            initial={pageTransition.initial}
-            animate={pageTransition.animate}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          >
+          {disableAnimations ? (
             <Suspense fallback={<PageSkeleton />}>{renderCurrentPage()}</Suspense>
-          </motion.div>
+          ) : (
+            <motion.div
+              key={currentPage}
+              initial={pageTransition.initial}
+              animate={pageTransition.animate}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <Suspense fallback={<PageSkeleton />}>{renderCurrentPage()}</Suspense>
+            </motion.div>
+          )}
         </main>
       </div>
 
-      <FloatingWidget specs={specs} onNavigate={navigate} />
+      {!settings.lowResourceMode && <FloatingWidget specs={specs} onNavigate={navigate} />}
 
       <CommandPalette
         isOpen={isPaletteOpen}

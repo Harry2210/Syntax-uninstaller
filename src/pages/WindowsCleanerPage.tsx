@@ -22,9 +22,7 @@ export const WindowsCleanerPage: React.FC<WindowsCleanerPageProps> = ({
     setIsLoading(true);
     try {
       const items = await api.scanWindowsTraces();
-      if (items && items.length > 0) {
-        setCategories(items.map((i) => ({ ...i, selected: true })));
-      }
+      setCategories((items || []).map((i) => ({ ...i, selected: true })));
     } catch (err) {
       console.error('Failed to scan windows traces:', err);
     } finally {
@@ -50,12 +48,10 @@ export const WindowsCleanerPage: React.FC<WindowsCleanerPageProps> = ({
       const [count, bytes] = await api.cleanFiles(allPaths);
       onLogNotification(
         'Windows Traces Cleaned',
-        `Successfully wiped Windows activity traces (${(bytes / (1024 * 1024)).toFixed(1)} MB cleared).`,
+        `Successfully wiped ${count} Windows activity traces (${(bytes / (1024 * 1024)).toFixed(1)} MB cleared).`,
         'success'
       );
-      setCategories((prev) =>
-        prev.map((c) => (c.selected ? { ...c, file_count: 0, total_size_bytes: 0 } : c))
-      );
+      await loadTraces();
       onRefresh();
     } finally {
       setIsCleaning(false);

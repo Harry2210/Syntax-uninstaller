@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BackupRecord } from '../types';
 import { api } from '../services/api';
 import { History, ShieldCheck, Download, RotateCcw, Trash2, Plus, Clock, FileCode } from 'lucide-react';
@@ -10,37 +10,21 @@ interface BackupManagerPageProps {
 }
 
 export const BackupManagerPage: React.FC<BackupManagerPageProps> = ({ onLogNotification }) => {
-  const [backups, setBackups] = useState<BackupRecord[]>([
-    {
-      id: 'bkp-1',
-      backup_type: 'Registry',
-      target_name: 'Visual Studio Code Pre-Uninstall Backup',
-      file_path: 'C:\\Users\\User\\AppData\\Local\\SyntaxUninstaller\\Backups\\VSCode_20260114.reg',
-      size_bytes: 48200,
-      created_at: '2026-01-14T10:29:45Z',
-      notes: 'Automated pre-uninstallation registry hive snapshot',
-    },
-    {
-      id: 'bkp-2',
-      backup_type: 'RestorePoint',
-      target_name: 'Syntax Uninstaller Baseline Restore Point',
-      file_path: 'Windows Volume Shadow Copy Snapshot',
-      size_bytes: 524000000,
-      created_at: '2026-01-28T14:12:00Z',
-      notes: 'System state checkpoint created via Checkpoint-Computer',
-    },
-    {
-      id: 'bkp-3',
-      backup_type: 'Registry',
-      target_name: 'Discord User Run & Hive Backup',
-      file_path: 'C:\\Users\\User\\AppData\\Local\\SyntaxUninstaller\\Backups\\Discord_20260128.reg',
-      size_bytes: 14200,
-      created_at: '2026-01-28T14:14:10Z',
-      notes: 'Pre-uninstall registry backup',
-    },
-  ]);
-
+  const [backups, setBackups] = useState<BackupRecord[]>([]);
   const [confirmRestore, setConfirmRestore] = useState<BackupRecord | null>(null);
+
+  const loadBackups = async () => {
+    try {
+      const list = await api.listBackups();
+      setBackups(list);
+    } catch {
+      setBackups([]);
+    }
+  };
+
+  useEffect(() => {
+    loadBackups();
+  }, []);
 
   const handleRestore = async (bkp: BackupRecord) => {
     setConfirmRestore(null);
@@ -52,10 +36,21 @@ export const BackupManagerPage: React.FC<BackupManagerPageProps> = ({ onLogNotif
     }
   };
 
+  const handleDeleteBackup = async (bkp: BackupRecord) => {
+    try {
+      await api.deleteBackup(bkp.file_path);
+      setBackups((prev) => prev.filter((item) => item.id !== bkp.id));
+      onLogNotification('Backup Deleted', `Removed backup file ${bkp.target_name}.`, 'info');
+    } catch (e: any) {
+      onLogNotification('Delete Error', String(e), 'error');
+    }
+  };
+
   const handleCreateRestorePoint = async () => {
     try {
       const msg = await api.createRestorePoint('Syntax Uninstaller Manual Checkpoint');
       onLogNotification('System Restore Point Created', msg, 'success');
+      loadBackups();
     } catch (e: any) {
       onLogNotification('Restore Point Error', String(e), 'error');
     }
@@ -87,35 +82,48 @@ export const BackupManagerPage: React.FC<BackupManagerPageProps> = ({ onLogNotif
 
       {/* Backups List */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
-        {backups.map((bkp) => (
-          <div
-            key={bkp.id}
-            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface/50 transition-colors text-xs"
-          >
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center space-x-2">
-                <span className="font-bold text-text-primary truncate">{bkp.target_name}</span>
-                <StatusBadge status={bkp.backup_type} variant="info" />
-              </div>
-              <p className="text-[11px] text-text-muted font-mono truncate max-w-lg">
-                {bkp.file_path}
-              </p>
-              <p className="text-[10px] text-text-secondary">
-                {new Date(bkp.created_at).toLocaleString()} • {(bkp.size_bytes / 1024).toFixed(0)} KB • {bkp.notes}
-              </p>
-            </div>
-
-            <div className="flex items-center space-x-2 self-end sm:self-center">
-              <button
-                onClick={() => setConfirmRestore(bkp)}
-                className="flex items-center space-x-1 px-3 py-1.5 bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/30 rounded-xl text-xs font-semibold transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restore</span>
-              </button>
-            </div>
+        {backups.length === 0 ? (
+          <div className="p-8 text-center text-xs text-text-muted">
+            No saved registry backups found yet. Registry snapshots exported from Registry Utilities or Forced Uninstall appear here.
           </div>
-        ))}
+        ) : (
+          backups.map((bkp) => (
+            <div
+              key={bkp.id}
+              className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface/50 transition-colors text-xs"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center space-x-2">
+                  <span className="font-bold text-text-primary truncate">{bkp.target_name}</span>
+                  <StatusBadge status={bkp.backup_type} variant="info" />
+                </div>
+                <p className="text-[11px] text-text-muted font-mono truncate max-w-lg">
+                  {bkp.file_path}
+                </p>
+                <p className="text-[10px] text-text-secondary">
+                  {new Date(bkp.created_at).toLocaleString()} • {(bkp.size_bytes / 1024).toFixed(0)} KB • {bkp.notes}
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2 self-end sm:self-center">
+                <button
+                  onClick={() => setConfirmRestore(bkp)}
+                  className="flex items-center space-x-1 px-3 py-1.5 bg-secondary/15 hover:bg-secondary/25 text-secondary border border-secondary/30 rounded-xl text-xs font-semibold transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restore</span>
+                </button>
+                <button
+                  onClick={() => handleDeleteBackup(bkp)}
+                  className="p-1.5 bg-danger/10 hover:bg-danger/20 text-danger border border-danger/25 rounded-xl transition-colors"
+                  title="Delete backup file"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       {confirmRestore && (

@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
-import { InstalledApp, WindowsApp } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { InstalledApp, WindowsApp, SystemRestoreStatus } from '../types';
 import { api } from '../services/api';
+import { loadSettings } from '../services/preferences';
 import { ConfirmationDialog } from '../components/common/ConfirmationDialog';
 import { ProgressDialog, UninstallationStep } from '../components/common/ProgressDialog';
 import { ApplicationIcon } from '../components/common/ApplicationIcon';
@@ -14,7 +15,8 @@ import {
   ArrowUpDown,
   Monitor,
   LayoutGrid,
-  CheckCircle2,
+  ShieldCheck,
+  Wrench,
 } from 'lucide-react';
 
 interface AllProgramsPageProps {
@@ -25,7 +27,7 @@ interface AllProgramsPageProps {
   isLoading?: boolean;
 }
 
-type AppTab = 'installed' | 'windows';
+type AppTab = 'installed' | 'windows' | 'features';
 type SortOption = 'name-asc' | 'name-desc' | 'size-desc' | 'size-asc';
 
 const WINDOWS_APP_CLEAN_MAP: Record<string, string> = {
@@ -93,6 +95,60 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
   // Uninstall state for Windows Apps
   const [confirmUninstallWinApp, setConfirmUninstallWinApp] = useState<WindowsApp | null>(null);
 
+  // User choice for System Restore Point & Windows System Protection status
+  const [createRestoreForUninstall, setCreateRestoreForUninstall] = useState<boolean>(
+    () => loadSettings().autoRestorePoint
+  );
+  const [restoreStatus, setRestoreStatus] = useState<SystemRestoreStatus | null>(null);
+  const [enablingProtection, setEnablingProtection] = useState(false);
+
+  // Lazy Windows Optional Features + Verified Certificate cache
+  const [winFeatures, setWinFeatures] = useState<InstalledApp[]>([]);
+  const [loadingFeatures, setLoadingFeatures] = useState(false);
+  const [verifiedCerts, setVerifiedCerts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!confirmUninstallApp && !confirmUninstallWinApp) return;
+    setCreateRestoreForUninstall(loadSettings().autoRestorePoint);
+    api.getSystemRestoreStatus().then(setRestoreStatus).catch(() => {});
+  }, [confirmUninstallApp, confirmUninstallWinApp]);
+
+  const handleEnableProtection = async () => {
+    setEnablingProtection(true);
+    try {
+      const updated = await api.setSystemRestoreEnabled(true, restoreStatus?.system_drive);
+      setRestoreStatus(updated);
+      onLogNotification('System Protection Enabled', updated.message, 'success');
+    } catch (err: any) {
+      onLogNotification('System Protection Error', String(err), 'error');
+    } finally {
+      setEnablingProtection(false);
+    }
+  };
+
+  const handleVerifyCert = async (app: InstalledApp) => {
+    const signer = await api
+      .verifyAppCertificate(app.install_location, app.uninstall_string)
+      .catch(() => null);
+    if (signer) {
+      setVerifiedCerts((prev) => ({ ...prev, [app.id]: signer }));
+      onLogNotification('Certificate Verified', `${app.name} signed by ${signer}`, 'success');
+    } else {
+      onLogNotification('No Signature Found', `No embedded Authenticode signature detected for ${app.name}.`, 'info');
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'features' && winFeatures.length === 0 && !loadingFeatures) {
+      setLoadingFeatures(true);
+      api
+        .getWindowsOptionalFeatures()
+        .then(setWinFeatures)
+        .catch(() => {})
+        .finally(() => setLoadingFeatures(false));
+    }
+  }, [activeTab, winFeatures.length, loadingFeatures]);
+
   const [isUninstalling, setIsUninstalling] = useState(false);
   const [activeAppName, setActiveAppName] = useState('');
   const [uninstallSteps, setUninstallSteps] = useState<UninstallationStep[]>([]);
@@ -149,7 +205,13 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
     setCanCloseProgress(false);
 
     const steps: UninstallationStep[] = [
-      { title: 'System Safety Point', description: 'Creating safety backup snapshot', state: 'in-progress' },
+      {
+        title: 'System Safety Point',
+        description: createRestoreForUninstall
+          ? 'Creating safety backup snapshot'
+          : 'Skipped by user preference',
+        state: 'in-progress',
+      },
       { title: 'Close Application', description: 'Closing any running processes locking app files', state: 'pending' },
       { title: 'Uninstalling', description: `Running uninstaller for ${app.name}`, state: 'pending' },
       { title: 'Deep Leftover Eradication', description: 'Deep scan & eradication of residual files, registry keys, and locked caches', state: 'pending' },
@@ -158,8 +220,10 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
     setCurrentStepIndex(0);
 
     try {
-      // Step 1: Safety Restore Point
-      await api.createRestorePoint(`Syntax Uninstaller: ${app.name}`).catch(() => {});
+      // Step 1: Safety Restore Point (honoring user toggle)
+      if (createRestoreForUninstall) {
+        await api.createRestorePoint(`Syntax Uninstaller: ${app.name}`).catch(() => {});
+      }
       setUninstallSteps((prev) =>
         prev.map((s, idx) => (idx === 0 ? { ...s, state: 'completed' } : idx === 1 ? { ...s, state: 'in-progress' } : s))
       );
@@ -177,37 +241,65 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
       );
       setCurrentStepIndex(2);
 
-      // Step 3: Run official uninstaller
+      // Step 3: Run official uninstaller (with optional UI wizard automation)
+      const { autoClickInstallerUi } = loadSettings();
       if (app.uninstall_string || app.quiet_uninstall_string) {
-        await api.runUninstaller(app.uninstall_string || app.quiet_uninstall_string, false).catch(() => {});
+        const exitCode = await api.runUninstaller(
+          app.uninstall_string || app.quiet_uninstall_string,
+          false,
+          autoClickInstallerUi
+        );
+        // 1602 = ERROR_INSTALL_USEREXIT (MSI Cancel), 1223 = ERROR_CANCELLED
+        if (exitCode === 1602 || exitCode === 1223) {
+          setUninstallSteps((prev) =>
+            prev.map((s, idx) => (idx === 2 ? { ...s, state: 'error' } : s))
+          );
+          setCanCloseProgress(true);
+          onLogNotification('Uninstall Cancelled', `${app.name} uninstallation was cancelled by the user.`, 'warning');
+          setTimeout(() => setIsUninstalling(false), 700);
+          return;
+        }
       }
       setUninstallSteps((prev) =>
         prev.map((s, idx) => (idx === 2 ? { ...s, state: 'completed' } : idx === 3 ? { ...s, state: 'in-progress' } : s))
       );
       setCurrentStepIndex(3);
 
-      // Step 4: Revo/IObit Deep Leftover Eradication Engine (Advanced Scan + Kernel Reboot Deletion)
+      // Step 4: Maximum Deep Clean Leftover Eradication (Aggressive Scan + Auto-Kill Locks + Kernel Reboot Fallback)
+      let removedCount = 0;
+      let freedBytes = 0;
+      let leftoverNotes: string[] = [];
       try {
-        const leftovers = await api.scanLeftovers(app.name, app.publisher, app.install_location, 'Advanced');
+        const leftovers = await api.scanLeftovers(app.name, app.publisher, app.install_location, 'Aggressive');
         if (leftovers && leftovers.length > 0) {
-          await api.removeLeftovers(leftovers);
+          const [cnt, bytes, errs] = await api.removeLeftovers(leftovers);
+          removedCount = cnt;
+          freedBytes = bytes;
+          leftoverNotes = errs || [];
         }
-      } catch {}
+      } catch (e: any) {
+        leftoverNotes.push(String(e));
+      }
 
       setUninstallSteps((prev) =>
         prev.map((s, idx) => (idx === 3 ? { ...s, state: 'completed' } : s))
       );
       setCanCloseProgress(true);
 
-      onLogNotification('Completely Removed', `${app.name} and all residual files were completely eliminated.`, 'success');
+      const freedMb = (freedBytes / (1024 * 1024)).toFixed(1);
+      const summaryMsg =
+        removedCount > 0
+          ? `${app.name} uninstalled and ${removedCount} leftover items purged (${freedMb} MB freed).${leftoverNotes.length ? ' ' + leftoverNotes[0] : ''}`
+          : `${app.name} was completely uninstalled with no remaining leftovers.`;
+      onLogNotification('Completely Removed', summaryMsg, 'success');
       onRefresh();
 
       setTimeout(() => {
         setIsUninstalling(false);
       }, 900);
-    } catch {
+    } catch (err: any) {
       setCanCloseProgress(true);
-      onLogNotification('Notice', `Uninstallation completed for ${app.name}.`, 'info');
+      onLogNotification('Uninstall Error', `Failed to uninstall ${app.name}: ${err?.message || String(err)}`, 'error');
       onRefresh();
     }
   };
@@ -228,6 +320,9 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
     setCurrentStepIndex(0);
 
     try {
+      if (createRestoreForUninstall) {
+        await api.createRestorePoint(`Syntax Uninstaller: ${friendlyName}`).catch(() => {});
+      }
       await api.uninstallWindowsApp(winApp.package_full_name);
       setUninstallSteps((prev) =>
         prev.map((s, idx) => (idx === 0 ? { ...s, state: 'completed' } : idx === 1 ? { ...s, state: 'in-progress' } : s))
@@ -261,8 +356,26 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
     }
   };
 
-  const isCurrentListLoading = activeTab === 'installed' ? (isLoading && apps.length === 0) : (isLoading && windowsApps.length === 0);
-  const currentCount = activeTab === 'installed' ? filteredInstalledApps.length : filteredWindowsApps.length;
+  const filteredWinFeatures = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = winFeatures.filter((f) => !q || f.name.toLowerCase().includes(q));
+    return list.sort((a, b) =>
+      sortOption === 'name-desc' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)
+    );
+  }, [winFeatures, search, sortOption]);
+
+  const isCurrentListLoading =
+    activeTab === 'installed'
+      ? isLoading && apps.length === 0
+      : activeTab === 'windows'
+      ? isLoading && windowsApps.length === 0
+      : loadingFeatures;
+  const currentCount =
+    activeTab === 'installed'
+      ? filteredInstalledApps.length
+      : activeTab === 'windows'
+      ? filteredWindowsApps.length
+      : filteredWinFeatures.length;
 
   return (
     <div className="space-y-4 pb-12 animate-fade-in max-w-5xl mx-auto">
@@ -291,9 +404,9 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
 
           <button
             onClick={() => setActiveTab('windows')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+            className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'windows'
-                ? 'bg-primary text-white shadow-sm'
+                ? 'bg-primary text-white'
                 : 'text-text-muted hover:text-text-primary hover:bg-card/50'
             }`}
           >
@@ -306,6 +419,18 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
             >
               {windowsApps.length}
             </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('features')}
+            className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+              activeTab === 'features'
+                ? 'bg-primary text-white'
+                : 'text-text-muted hover:text-text-primary hover:bg-card/50'
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            <span>Features</span>
           </button>
         </div>
 
@@ -411,21 +536,34 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
                     <p className="text-[11px] text-text-muted truncate mt-0.5">
                       {app.publisher || 'Verified Application'}
                       {app.version && ` • v${app.version}`}
+                      {app.architecture && app.architecture !== 'x64' && app.architecture !== 'x86' ? ` • ${app.architecture}` : ''}
+                      {verifiedCerts[app.id] ? ` • Signed: ${verifiedCerts[app.id]}` : ''}
                     </p>
                   </div>
                 </div>
 
-                {/* Right: Size + Clean Uninstall Button */}
-                <div className="flex items-center space-x-4 flex-shrink-0">
+                {/* Right: Size + Cert Check + Clean Uninstall Button */}
+                <div className="flex items-center space-x-3 flex-shrink-0">
                   {sizeMb && (
                     <span className="text-xs font-semibold text-text-secondary font-mono hidden sm:inline-block">
                       {sizeMb} MB
                     </span>
                   )}
 
+                  {!verifiedCerts[app.id] && (app.install_location || app.uninstall_string) && (
+                    <button
+                      onClick={() => handleVerifyCert(app)}
+                      title="Verify Code Signing Certificate"
+                      className="hidden md:flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-surface hover:bg-surface-elevated border border-border text-[11px] text-text-muted hover:text-text-primary transition-colors"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-secondary" />
+                      <span>Verify</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => setConfirmUninstallApp(app)}
-                    className="flex items-center space-x-1.5 px-4 py-2 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-500/25 rounded-xl text-xs font-bold transition-all hover:scale-105 active:scale-95 shadow-sm"
+                    className="flex items-center space-x-1.5 px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-500/25 rounded-xl text-xs font-semibold transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Uninstall</span>
@@ -492,15 +630,48 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
         </div>
       )}
 
+      {/* TAB 3: Windows Optional Features */}
+      {activeTab === 'features' && filteredWinFeatures.length > 0 && (
+        <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
+          {filteredWinFeatures.map((feat) => (
+            <div
+              key={feat.id}
+              className="p-4 flex items-center justify-between hover:bg-surface/60 transition-colors gap-4"
+            >
+              <div className="min-w-0 flex-1">
+                <h4 className="text-xs sm:text-sm font-bold text-text-primary truncate">{feat.name}</h4>
+                <p className="text-[11px] text-text-muted truncate mt-0.5">
+                  Windows Optional Feature • Enabled
+                </p>
+              </div>
+              <button
+                onClick={() => setConfirmUninstallApp(feat)}
+                className="flex items-center space-x-1.5 px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-500/25 rounded-xl text-xs font-semibold transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Disable</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Confirmation Dialog for Installed Apps (Revo/IObit Deep Eradication) */}
       {confirmUninstallApp && (
         <ConfirmationDialog
           isOpen={true}
           title={`Completely Uninstall ${confirmUninstallApp.name}?`}
-          message={`Are you sure you want to completely uninstall ${confirmUninstallApp.name}? Syntax Uninstaller will automatically run the uninstaller and execute a deep leftover scan to eradicate all residual files, registry keys, and cache so no files are left behind.`}
+          message={`Are you sure you want to completely uninstall ${confirmUninstallApp.name}? Syntax Uninstaller will run the uninstaller and sweep residual files and registry keys.`}
           confirmText="Yes, Completely Uninstall"
           cancelText="Cancel"
           isDangerous={false}
+          restorePointControl={{
+            createRestorePoint: createRestoreForUninstall,
+            onToggleRestorePoint: setCreateRestoreForUninstall,
+            restoreStatus,
+            onEnableProtection: handleEnableProtection,
+            enablingProtection,
+          }}
           onConfirm={() => handleStartUninstall(confirmUninstallApp)}
           onCancel={() => setConfirmUninstallApp(null)}
         />
@@ -515,6 +686,13 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
           confirmText="Yes, Uninstall"
           cancelText="Cancel"
           isDangerous={false}
+          restorePointControl={{
+            createRestorePoint: createRestoreForUninstall,
+            onToggleRestorePoint: setCreateRestoreForUninstall,
+            restoreStatus,
+            onEnableProtection: handleEnableProtection,
+            enablingProtection,
+          }}
           onConfirm={() => handleStartWinAppUninstall(confirmUninstallWinApp)}
           onCancel={() => setConfirmUninstallWinApp(null)}
         />
