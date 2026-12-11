@@ -9,25 +9,13 @@ interface ToolboxPageProps {
   onNavigate: (page: PageId) => void;
 }
 
-/** Excluded from Tools & Recovery (sidebar everyday items + hidden extra utilities). */
+/** Excluded from Tools & Recovery (moved to main sidebar only). */
 const EXCLUDED_TOOLBOX_PAGES = new Set<PageId>([
-  // Everyday Care (moved to main sidebar only)
-  'dashboard',
   'all-programs',
   'junk-cleaner',
   'startup-manager',
   'software-updater',
   'privacy-debloater',
-  // Explicitly excluded from Tools & Recovery
-  'system-report',
-  'registry-tools',
-  'windows-tools',
-  'browser-extensions',
-  'space-analyzer',
-  'traced-programs',
-  'installation-monitor',
-  'quick-uninstall',
-  'windows-apps',
 ]);
 
 const HUB_ACCENT: Record<HubId, { tile: string; icon: string }> = {

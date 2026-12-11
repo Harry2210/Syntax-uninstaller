@@ -8,7 +8,6 @@ import {
   WinService,
   ScheduledTaskItem,
   ProcessInfo,
-  BrowserExtension,
   CleanCategory,
   SystemSpecs,
   NotificationItem,
@@ -40,34 +39,25 @@ import {
  * Vite splits them automatically thanks to these dynamic imports.
  */
 const AllProgramsPage = lazy(() => import('./pages/AllProgramsPage').then((m) => ({ default: m.AllProgramsPage })));
-const WindowsAppsPage = lazy(() => import('./pages/WindowsAppsPage').then((m) => ({ default: m.WindowsAppsPage })));
 const ForcedUninstallPage = lazy(() => import('./pages/ForcedUninstallPage').then((m) => ({ default: m.ForcedUninstallPage })));
-const QuickUninstallPage = lazy(() => import('./pages/QuickUninstallPage').then((m) => ({ default: m.QuickUninstallPage })));
 const MultipleUninstallPage = lazy(() => import('./pages/MultipleUninstallPage').then((m) => ({ default: m.MultipleUninstallPage })));
 const HunterModePage = lazy(() => import('./pages/HunterModePage').then((m) => ({ default: m.HunterModePage })));
-const TracedProgramsPage = lazy(() => import('./pages/TracedProgramsPage').then((m) => ({ default: m.TracedProgramsPage })));
-const InstallationMonitorPage = lazy(() => import('./pages/InstallationMonitorPage').then((m) => ({ default: m.InstallationMonitorPage })));
 const LogsDatabasePage = lazy(() => import('./pages/LogsDatabasePage').then((m) => ({ default: m.LogsDatabasePage })));
 const StartupManagerPage = lazy(() => import('./pages/StartupManagerPage').then((m) => ({ default: m.StartupManagerPage })));
 const ServicesManagerPage = lazy(() => import('./pages/ServicesManagerPage').then((m) => ({ default: m.ServicesManagerPage })));
 const ScheduledTasksPage = lazy(() => import('./pages/ScheduledTasksPage').then((m) => ({ default: m.ScheduledTasksPage })));
-const BrowserExtensionsPage = lazy(() => import('./pages/BrowserExtensionsPage').then((m) => ({ default: m.BrowserExtensionsPage })));
 const ProcessManagerPage = lazy(() => import('./pages/ProcessManagerPage').then((m) => ({ default: m.ProcessManagerPage })));
 const SoftwareUpdaterPage = lazy(() => import('./pages/SoftwareUpdaterPage').then((m) => ({ default: m.SoftwareUpdaterPage })));
 const ContextMenuPage = lazy(() => import('./pages/ContextMenuPage').then((m) => ({ default: m.ContextMenuPage })));
 const JunkCleanerPage = lazy(() => import('./pages/JunkCleanerPage').then((m) => ({ default: m.JunkCleanerPage })));
-const SpaceAnalyzerPage = lazy(() => import('./pages/SpaceAnalyzerPage').then((m) => ({ default: m.SpaceAnalyzerPage })));
 const WindowsCleanerPage = lazy(() => import('./pages/WindowsCleanerPage').then((m) => ({ default: m.WindowsCleanerPage })));
 const PrivacyDebloaterPage = lazy(() => import('./pages/PrivacyDebloaterPage').then((m) => ({ default: m.PrivacyDebloaterPage })));
 const BrowserCleanerPage = lazy(() => import('./pages/BrowserCleanerPage').then((m) => ({ default: m.BrowserCleanerPage })));
 const OfficeCleanerPage = lazy(() => import('./pages/OfficeCleanerPage').then((m) => ({ default: m.OfficeCleanerPage })));
 const EvidenceRemoverPage = lazy(() => import('./pages/EvidenceRemoverPage').then((m) => ({ default: m.EvidenceRemoverPage })));
 const SecureDeletePage = lazy(() => import('./pages/SecureDeletePage').then((m) => ({ default: m.SecureDeletePage })));
-const WindowsToolsPage = lazy(() => import('./pages/WindowsToolsPage').then((m) => ({ default: m.WindowsToolsPage })));
 const ToolboxPage = lazy(() => import('./pages/ToolboxPage').then((m) => ({ default: m.ToolboxPage })));
 const UnlockerPage = lazy(() => import('./pages/UnlockerPage').then((m) => ({ default: m.UnlockerPage })));
-const SystemReportPage = lazy(() => import('./pages/SystemReportPage').then((m) => ({ default: m.SystemReportPage })));
-const RegistryToolsPage = lazy(() => import('./pages/RegistryToolsPage').then((m) => ({ default: m.RegistryToolsPage })));
 const BackupManagerPage = lazy(() => import('./pages/BackupManagerPage').then((m) => ({ default: m.BackupManagerPage })));
 const SystemInfoPage = lazy(() => import('./pages/SystemInfoPage').then((m) => ({ default: m.SystemInfoPage })));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
@@ -152,7 +142,6 @@ export const App: React.FC = () => {
   const [services, setServices] = useState<WinService[]>([]);
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTaskItem[]>([]);
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
-  const [extensions, setExtensions] = useState<BrowserExtension[]>([]);
   const [junkCategories, setJunkCategories] = useState<CleanCategory[]>([]);
   const [specs, setSpecs] = useState<SystemSpecs | null>(null);
 
@@ -254,7 +243,7 @@ export const App: React.FC = () => {
     if (!force && loadedPagesRef.current.has(page)) return;
     loadedPagesRef.current.add(page);
 
-    if (page === 'all-programs' || page === 'windows-apps') {
+    if (page === 'all-programs') {
       const res = await api.getWindowsApps().catch(() => null);
       if (res) setWindowsApps(res);
     } else if (page === 'startup-manager') {
@@ -269,9 +258,6 @@ export const App: React.FC = () => {
     } else if (page === 'process-manager') {
       const res = await api.getProcesses().catch(() => null);
       if (res) setProcesses(res);
-    } else if (page === 'browser-extensions') {
-      const res = await api.getBrowserExtensions().catch(() => null);
-      if (res) setExtensions(res);
     } else if (page === 'junk-cleaner') {
       const res = await api.scanJunkFiles().catch(() => null);
       if (res) setJunkCategories(res);
@@ -294,7 +280,7 @@ export const App: React.FC = () => {
       await loadPrimaryData();
       if (!cancelled && !settings.lowResourceMode) {
         whenIdle(() => {
-          if (!cancelled) loadDataForPage('windows-apps');
+          if (!cancelled) loadDataForPage('all-programs');
         });
       }
     };
@@ -368,7 +354,6 @@ export const App: React.FC = () => {
 
   const renderCurrentPage = () => {
     switch (currentPage) {
-      case 'dashboard':
       case 'all-programs':
         return (
           <AllProgramsPage
@@ -379,20 +364,12 @@ export const App: React.FC = () => {
             isLoading={isLoadingApps}
           />
         );
-      case 'windows-apps':
-        return <WindowsAppsPage apps={windowsApps} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'forced-uninstall':
         return <ForcedUninstallPage onLogNotification={addNotification} />;
-      case 'quick-uninstall':
-        return <QuickUninstallPage apps={apps} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'multiple-uninstall':
         return <MultipleUninstallPage apps={apps} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'hunter-mode':
         return <HunterModePage onLogNotification={addNotification} />;
-      case 'traced-programs':
-        return <TracedProgramsPage onLogNotification={addNotification} />;
-      case 'installation-monitor':
-        return <InstallationMonitorPage onLogNotification={addNotification} />;
       case 'logs-database':
         return <LogsDatabasePage onLogNotification={addNotification} />;
       case 'startup-manager':
@@ -405,14 +382,10 @@ export const App: React.FC = () => {
         return <ServicesManagerPage services={services} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'scheduled-tasks':
         return <ScheduledTasksPage tasks={scheduledTasks} onRefresh={loadAllData} onLogNotification={addNotification} />;
-      case 'browser-extensions':
-        return <BrowserExtensionsPage extensions={extensions} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'process-manager':
         return <ProcessManagerPage processes={processes} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'junk-cleaner':
         return <JunkCleanerPage categories={junkCategories} onRefresh={loadAllData} onLogNotification={addNotification} />;
-      case 'space-analyzer':
-        return <SpaceAnalyzerPage specs={specs} onLogNotification={addNotification} />;
       case 'windows-cleaner':
         return <WindowsCleanerPage onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'privacy-debloater':
@@ -427,14 +400,8 @@ export const App: React.FC = () => {
         return <SecureDeletePage onLogNotification={addNotification} />;
       case 'toolbox':
         return <ToolboxPage onNavigate={navigate} />;
-      case 'windows-tools':
-        return <WindowsToolsPage onLogNotification={addNotification} />;
       case 'file-unlocker':
         return <UnlockerPage onRefresh={loadAllData} onLogNotification={addNotification} />;
-      case 'system-report':
-        return <SystemReportPage onLogNotification={addNotification} />;
-      case 'registry-tools':
-        return <RegistryToolsPage onLogNotification={addNotification} />;
       case 'backup-manager':
         return <BackupManagerPage onLogNotification={addNotification} />;
       case 'system-info':

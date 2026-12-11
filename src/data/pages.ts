@@ -15,30 +15,15 @@ export interface PageMeta {
 }
 
 export const PAGE_META: Record<PageId, PageMeta> = {
-  dashboard: {
-    title: 'Smart Care & Dashboard',
-    subtitle: '1-click PC cleanup, real-time performance, and health status',
-    keywords: ['home', 'start', 'overview', 'scan', 'health', 'speed', 'clean', 'smart care'],
-  },
   'all-programs': {
     title: 'Installed Applications',
     subtitle: 'Simple, clean app uninstallation with automatic leftover cleanup',
     keywords: ['uninstall', 'remove app', 'programs', 'software list', 'delete app'],
   },
-  'windows-apps': {
-    title: 'Windows Built-in Apps',
-    subtitle: 'Inspect, reset, and safely remove pre-installed Microsoft Store apps',
-    keywords: ['store', 'uwp', 'appx', 'msix', 'microsoft store', 'built in apps'],
-  },
   'forced-uninstall': {
     title: "Fix Programs That Won't Uninstall",
     subtitle: 'Remove broken or corrupted apps whose normal uninstaller is missing or fails',
     keywords: ['force', 'broken', 'stuck', 'stubborn', 'repair', 'purge', 'cannot uninstall', 'wont uninstall'],
-  },
-  'quick-uninstall': {
-    title: 'Quick Silent Uninstall',
-    subtitle: 'One-click automated removal with immediate leftover analysis',
-    keywords: ['silent', 'fast', 'quick', 'automatic', 'one click'],
   },
   'multiple-uninstall': {
     title: 'Batch Multi-Uninstall',
@@ -49,16 +34,6 @@ export const PAGE_META: Record<PageId, PageMeta> = {
     title: 'Hunter Mode Crosshair',
     subtitle: 'Target any desktop window on screen to instantly identify and remove its source program',
     keywords: ['crosshair', 'target', 'which app', 'identify', 'window', 'drag'],
-  },
-  'traced-programs': {
-    title: 'Traced Programs',
-    subtitle: 'Manage recorded setup logs and inspect filesystem and registry snapshots',
-    keywords: ['trace', 'snapshot', 'recorded', 'revert', 'undo install'],
-  },
-  'installation-monitor': {
-    title: 'Installation Monitor',
-    subtitle: 'Take before/after system snapshots during software installation',
-    keywords: ['monitor', 'watch install', 'before after', 'snapshot'],
   },
   'logs-database': {
     title: 'Removal Logs Database',
@@ -80,11 +55,6 @@ export const PAGE_META: Record<PageId, PageMeta> = {
     subtitle: 'View, enable, or disable background tasks scheduled in Windows Task Scheduler',
     keywords: ['schedule', 'task scheduler', 'automation', 'cron', 'recurring'],
   },
-  'browser-extensions': {
-    title: 'Browser Extensions Manager',
-    subtitle: 'Audit and inspect extensions installed in Chrome, Edge, and Firefox profiles',
-    keywords: ['extension', 'addon', 'chrome', 'edge', 'firefox', 'plugin'],
-  },
   'process-manager': {
     title: 'Running Apps & Processes',
     subtitle: 'See what is running right now, how much memory and CPU it uses, and close it if needed',
@@ -104,20 +74,6 @@ export const PAGE_META: Record<PageId, PageMeta> = {
     title: 'Junk Files Cleaner',
     subtitle: 'Safely sweep temporary files, crash dumps, and disk clutter to free space',
     keywords: ['junk', 'temp', 'disk space', 'free space', 'cache', 'cleanup'],
-  },
-  'space-analyzer': {
-    title: 'Disk Space Map',
-    subtitle: 'See what is really using your drive, folder by folder, without deleting anything',
-    keywords: [
-      'disk',
-      'space',
-      'storage',
-      'large files',
-      'what is using my disk',
-      'drive full',
-      'folder sizes',
-      'space map',
-    ],
   },
   'windows-cleaner': {
     title: 'Windows Privacy Cleaner',
@@ -154,25 +110,10 @@ export const PAGE_META: Record<PageId, PageMeta> = {
     subtitle: 'Every tool in one searchable list, grouped by what it does',
     keywords: ['tools', 'all tools', 'index', 'directory', 'everything', 'menu', 'more'],
   },
-  'windows-tools': {
-    title: 'Windows Administration Tools',
-    subtitle: 'Fast one-click access to native Windows management utilities',
-    keywords: ['tools', 'taskmgr', 'regedit', 'control panel', 'utilities', 'launcher'],
-  },
   'file-unlocker': {
     title: 'Locked File Unlocker',
     subtitle: 'Bypass "File in Use" errors and schedule stubborn files to delete on restart',
     keywords: ['lock', 'in use', 'unlock', 'delete on reboot', 'cannot delete'],
-  },
-  'system-report': {
-    title: 'PC Health Report',
-    subtitle: 'A certified summary of your software footprint and registry state you can save',
-    keywords: ['report', 'certificate', 'audit', 'diagnostic', 'export html', 'health'],
-  },
-  'registry-tools': {
-    title: 'Registry Utilities',
-    subtitle: 'Safely inspect, export, and back up application-specific registry keys',
-    keywords: ['registry', 'regedit', 'reg file', 'hive', 'export'],
   },
   'backup-manager': {
     title: 'Backup & Recovery Manager',

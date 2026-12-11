@@ -2,13 +2,9 @@ import React from 'react';
 import { PageId } from '../../types';
 import {
   Layers,
-  AppWindow,
   Zap,
-  FastForward,
   CheckSquare,
   Crosshair,
-  FileSearch,
-  Activity,
   Database,
   Trash2,
   Sparkles,
@@ -20,17 +16,12 @@ import {
   Cpu,
   Sliders,
   Clock,
-  Globe,
-  Wrench,
-  KeyRound,
   History,
   Info,
   ShieldAlert,
   DownloadCloud,
   MousePointerClick,
   Unlock,
-  FileCheck,
-  PieChart,
 } from 'lucide-react';
 
 export type HubId = 'uninstaller' | 'cleanup' | 'management' | 'tools';
@@ -44,16 +35,12 @@ interface SubTab {
 export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: SubTab[] }> = {
   uninstaller: {
     title: 'Uninstaller Workspace',
-    subtitle: 'Complete application removal, Windows app store packages, and surgical leftover cleanup',
+    subtitle: 'Complete application removal and surgical leftover cleanup',
     tabs: [
       { id: 'all-programs', label: 'Installed Apps', icon: Layers },
-      { id: 'windows-apps', label: 'Windows Apps', icon: AppWindow },
-      { id: 'quick-uninstall', label: 'Quick Uninstall', icon: FastForward },
       { id: 'multiple-uninstall', label: 'Batch Uninstall', icon: CheckSquare },
       { id: 'forced-uninstall', label: 'Stuck Apps', icon: Zap },
       { id: 'hunter-mode', label: 'Hunter Mode', icon: Crosshair },
-      { id: 'installation-monitor', label: 'Install Monitor', icon: Activity },
-      { id: 'traced-programs', label: 'Tracked Setups', icon: FileSearch },
       { id: 'logs-database', label: 'Removal Logs', icon: Database },
     ],
   },
@@ -62,7 +49,6 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
     subtitle: 'Purge junk files, temporary caches, browsing traces, and shred sensitive data',
     tabs: [
       { id: 'junk-cleaner', label: 'Junk Files', icon: Trash2 },
-      { id: 'space-analyzer', label: 'Disk Space Map', icon: PieChart },
       { id: 'windows-cleaner', label: 'Windows Privacy', icon: Sparkles },
       { id: 'privacy-debloater', label: 'Debloatware', icon: ShieldAlert },
       { id: 'browser-cleaner', label: 'Browser Cache', icon: Compass },
@@ -81,17 +67,13 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
       { id: 'process-manager', label: 'Running Apps', icon: Cpu },
       { id: 'services-manager', label: 'Windows Services', icon: Sliders },
       { id: 'scheduled-tasks', label: 'Scheduled Tasks', icon: Clock },
-      { id: 'browser-extensions', label: 'Browser Extensions', icon: Globe },
     ],
   },
   tools: {
     title: 'Tools & Recovery Center',
-    subtitle: 'Administrative utilities, deep registry management, and system restore snapshots',
+    subtitle: 'File unlocker, hardware diagnostics, and system restore snapshots',
     tabs: [
-      { id: 'windows-tools', label: 'Windows Tools', icon: Wrench },
       { id: 'file-unlocker', label: 'Locked Files', icon: Unlock },
-      { id: 'system-report', label: 'Health Report', icon: FileCheck },
-      { id: 'registry-tools', label: 'Registry Tools', icon: KeyRound },
       { id: 'backup-manager', label: 'Backup & Restore', icon: History },
       { id: 'system-info', label: 'PC Specs', icon: Info },
     ],
@@ -100,17 +82,12 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
 
 export const PAGE_TO_HUB: Partial<Record<PageId, HubId>> = {
   'all-programs': 'uninstaller',
-  'windows-apps': 'uninstaller',
-  'quick-uninstall': 'uninstaller',
   'multiple-uninstall': 'uninstaller',
   'forced-uninstall': 'uninstaller',
   'hunter-mode': 'uninstaller',
-  'installation-monitor': 'uninstaller',
-  'traced-programs': 'uninstaller',
   'logs-database': 'uninstaller',
 
   'junk-cleaner': 'cleanup',
-  'space-analyzer': 'cleanup',
   'windows-cleaner': 'cleanup',
   'privacy-debloater': 'cleanup',
   'browser-cleaner': 'cleanup',
@@ -124,12 +101,8 @@ export const PAGE_TO_HUB: Partial<Record<PageId, HubId>> = {
   'process-manager': 'management',
   'services-manager': 'management',
   'scheduled-tasks': 'management',
-  'browser-extensions': 'management',
 
-  'windows-tools': 'tools',
   'file-unlocker': 'tools',
-  'system-report': 'tools',
-  'registry-tools': 'tools',
   'backup-manager': 'tools',
   'system-info': 'tools',
 };

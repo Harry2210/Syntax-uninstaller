@@ -1,27 +1,19 @@
 export type PageId =
-  // Overview
-  | 'dashboard'
   // Uninstallation
   | 'all-programs'
-  | 'windows-apps'
   | 'forced-uninstall'
-  | 'quick-uninstall'
   | 'multiple-uninstall'
   | 'hunter-mode'
-  | 'traced-programs'
-  | 'installation-monitor'
   | 'logs-database'
   // Management
   | 'startup-manager'
   | 'services-manager'
   | 'scheduled-tasks'
-  | 'browser-extensions'
   | 'process-manager'
   | 'software-updater'
   | 'context-menu'
   // Cleanup
   | 'junk-cleaner'
-  | 'space-analyzer'
   | 'windows-cleaner'
   | 'browser-cleaner'
   | 'office-cleaner'
@@ -30,12 +22,9 @@ export type PageId =
   | 'privacy-debloater'
   // Tools
   | 'toolbox'
-  | 'windows-tools'
-  | 'registry-tools'
   | 'backup-manager'
   | 'system-info'
   | 'file-unlocker'
-  | 'system-report'
   // General
   | 'notifications'
   | 'help'
