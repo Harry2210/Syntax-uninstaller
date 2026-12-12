@@ -1,0 +1,13 @@
+﻿{
+  "version": "1.1.2",
+  "name": "Syntax Uninstaller",
+  "notes": "Added Installation Monitor, review-first startup/task cleanup, app-data cleanup choices, and improved Windows safety protections.",
+  "pub_date": "2026-12-12T00:00:00Z",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.1.2/Syntax%20Uninstaller_1.1.2_x64-setup.exe",
+      "sha256": "172CE28FCE5FD55870EE3FADA3615CBC674AFFEBBFD886D3EF1FB30FC32C2CAF",
+      "size": 3072556
+    }
+  }
+}
