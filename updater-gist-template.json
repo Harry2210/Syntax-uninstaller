@@ -2,7 +2,7 @@
     "version":  "1.2.1",
     "name":  "Syntax Uninstaller v1.2.1",
     "release_date":  "2026-12-21",
-    "download_url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.1/Syntax%20Uninstaller_1.2.1_x64-setup.exe",
+    "download_url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.1/Syntax.Uninstaller_1.2.1_x64-setup.exe",
     "changelog":  [
                       "Debloat items now use a clear On/Off toggle switch",
                       "Tweak Windows: reversible tweaks, power plan, hibernation, DNS presets, hosts-file telemetry blocker and benchmark",

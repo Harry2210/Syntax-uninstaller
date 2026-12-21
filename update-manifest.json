@@ -5,7 +5,7 @@
     "pub_date":  "2026-12-21T00:00:00Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.1/Syntax%20Uninstaller_1.2.1_x64-setup.exe",
+                                             "url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.1/Syntax.Uninstaller_1.2.1_x64-setup.exe",
                                              "sha256":  "AD093FDC300A654E10436940C7162AD055243D1556381DA38BE82D236BA53576",
                                              "size":  3408809
                                          }
