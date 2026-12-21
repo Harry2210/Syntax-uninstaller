@@ -19,6 +19,7 @@ pub mod space_analyzer;
 pub mod startup;
 pub mod system_info;
 pub mod tools;
+pub mod tweaks;
 pub mod uninstaller;
 pub mod unlocker;
 pub mod windows_apps;

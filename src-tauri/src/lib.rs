@@ -148,6 +148,16 @@ pub fn run() {
             commands::delete_installation_trace,
             commands::revert_installation_trace,
             commands::get_database_footprints,
+            commands::get_tweaks,
+            commands::apply_tweak,
+            commands::revert_tweak,
+            commands::get_hosts_block_status,
+            commands::set_hosts_block,
+            commands::get_dns_adapters,
+            commands::set_dns,
+            commands::revert_dns,
+            commands::flush_dns,
+            commands::run_benchmark,
         ])
         .build(tauri::generate_context!())
     {

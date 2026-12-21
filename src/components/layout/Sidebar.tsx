@@ -9,6 +9,7 @@ import {
   Settings,
   Info,
   Power,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -60,6 +61,16 @@ const NAV_ITEMS: NavItem[] = [
     activeGlow: 'shadow-[0_0_20px_rgba(245,158,11,0.25)]',
   },
   {
+    id: 'tweaks',
+    label: 'Tweak Windows',
+    desc: 'Reversible speed & privacy tweaks',
+    icon: SlidersHorizontal,
+    iconColor: 'text-emerald-400',
+    activeBg: 'bg-gradient-to-r from-emerald-600/35 to-teal-600/25',
+    activeBorder: 'border-emerald-500/50',
+    activeGlow: 'shadow-[0_0_20px_rgba(16,185,129,0.25)]',
+  },
+  {
     id: 'software-updater',
     label: 'Update Software',
     desc: 'Patch outdated apps',
@@ -68,16 +79,6 @@ const NAV_ITEMS: NavItem[] = [
     activeBg: 'bg-gradient-to-r from-sky-600/35 to-blue-600/25',
     activeBorder: 'border-sky-500/50',
     activeGlow: 'shadow-[0_0_20px_rgba(56,189,248,0.25)]',
-  },
-  {
-    id: 'privacy-debloater',
-    label: 'Debloatware',
-    desc: 'Disconnect bloat & services',
-    icon: Power,
-    iconColor: 'text-cyan-400',
-    activeBg: 'bg-cyan-600/20',
-    activeBorder: 'border-cyan-500/40',
-    activeGlow: '',
   },
   {
     id: 'toolbox',

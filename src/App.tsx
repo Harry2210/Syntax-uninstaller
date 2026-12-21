@@ -45,6 +45,7 @@ const HunterModePage = lazy(() => import('./pages/HunterModePage').then((m) => (
 const InstallationMonitorPage = lazy(() => import('./pages/InstallationMonitorPage').then((m) => ({ default: m.InstallationMonitorPage })));
 const LogsDatabasePage = lazy(() => import('./pages/LogsDatabasePage').then((m) => ({ default: m.LogsDatabasePage })));
 const StartupManagerPage = lazy(() => import('./pages/StartupManagerPage').then((m) => ({ default: m.StartupManagerPage })));
+const TweaksPage = lazy(() => import('./pages/TweaksPage').then((m) => ({ default: m.TweaksPage })));
 const ServicesManagerPage = lazy(() => import('./pages/ServicesManagerPage').then((m) => ({ default: m.ServicesManagerPage })));
 const ScheduledTasksPage = lazy(() => import('./pages/ScheduledTasksPage').then((m) => ({ default: m.ScheduledTasksPage })));
 const ProcessManagerPage = lazy(() => import('./pages/ProcessManagerPage').then((m) => ({ default: m.ProcessManagerPage })));
@@ -52,7 +53,6 @@ const SoftwareUpdaterPage = lazy(() => import('./pages/SoftwareUpdaterPage').the
 const ContextMenuPage = lazy(() => import('./pages/ContextMenuPage').then((m) => ({ default: m.ContextMenuPage })));
 const JunkCleanerPage = lazy(() => import('./pages/JunkCleanerPage').then((m) => ({ default: m.JunkCleanerPage })));
 const WindowsCleanerPage = lazy(() => import('./pages/WindowsCleanerPage').then((m) => ({ default: m.WindowsCleanerPage })));
-const PrivacyDebloaterPage = lazy(() => import('./pages/PrivacyDebloaterPage').then((m) => ({ default: m.PrivacyDebloaterPage })));
 const BrowserCleanerPage = lazy(() => import('./pages/BrowserCleanerPage').then((m) => ({ default: m.BrowserCleanerPage })));
 const OfficeCleanerPage = lazy(() => import('./pages/OfficeCleanerPage').then((m) => ({ default: m.OfficeCleanerPage })));
 const EvidenceRemoverPage = lazy(() => import('./pages/EvidenceRemoverPage').then((m) => ({ default: m.EvidenceRemoverPage })));
@@ -377,6 +377,8 @@ export const App: React.FC = () => {
         return <LogsDatabasePage onLogNotification={addNotification} />;
       case 'startup-manager':
         return <StartupManagerPage items={startupItems} onRefresh={loadAllData} onLogNotification={addNotification} />;
+      case 'tweaks':
+        return <TweaksPage onLogNotification={addNotification} />;
       case 'software-updater':
         return <SoftwareUpdaterPage onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'context-menu':
@@ -391,8 +393,6 @@ export const App: React.FC = () => {
         return <JunkCleanerPage categories={junkCategories} onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'windows-cleaner':
         return <WindowsCleanerPage onRefresh={loadAllData} onLogNotification={addNotification} />;
-      case 'privacy-debloater':
-        return <PrivacyDebloaterPage onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'browser-cleaner':
         return <BrowserCleanerPage onRefresh={loadAllData} onLogNotification={addNotification} />;
       case 'office-cleaner':

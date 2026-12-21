@@ -15,7 +15,6 @@ const EXCLUDED_TOOLBOX_PAGES = new Set<PageId>([
   'junk-cleaner',
   'startup-manager',
   'software-updater',
-  'privacy-debloater',
   'installation-monitor',
 ]);
 

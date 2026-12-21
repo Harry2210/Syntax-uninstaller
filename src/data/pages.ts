@@ -50,6 +50,11 @@ export const PAGE_META: Record<PageId, PageMeta> = {
     subtitle: 'Stop apps from starting automatically to make your PC boot faster',
     keywords: ['startup', 'boot', 'slow boot', 'autostart', 'login items', 'speed up'],
   },
+  tweaks: {
+    title: 'Windows Tweaks Lab',
+    subtitle: 'Apply reversible performance, privacy and explorer tweaks with one-click undo',
+    keywords: ['tweak', 'performance', 'power plan', 'hibernate', 'visual effects', 'optimize', 'speed', 'privacy'],
+  },
   'services-manager': {
     title: 'Windows Services Manager',
     subtitle: 'Control background services, change start types, and identify third-party services',
@@ -84,11 +89,6 @@ export const PAGE_META: Record<PageId, PageMeta> = {
     title: 'Windows Privacy Cleaner',
     subtitle: 'Clean recent document histories, explorer caches, and system traces',
     keywords: ['privacy', 'recent files', 'history', 'thumbnails', 'traces'],
-  },
-  'privacy-debloater': {
-    title: 'Windows Debloatware',
-    subtitle: 'Disconnect unwanted background services, silence telemetry, and block AI bloat',
-    keywords: ['debloat', 'debloatware', 'privacy', 'telemetry', 'services', 'tracking', 'copilot', 'recall', 'ads', 'wersvc', 'xbox'],
   },
   'browser-cleaner': {
     title: 'Browser Data Cleaner',

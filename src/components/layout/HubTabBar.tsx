@@ -52,7 +52,6 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
     tabs: [
       { id: 'junk-cleaner', label: 'Junk Files', icon: Trash2 },
       { id: 'windows-cleaner', label: 'Windows Privacy', icon: Sparkles },
-      { id: 'privacy-debloater', label: 'Debloatware', icon: ShieldAlert },
       { id: 'browser-cleaner', label: 'Browser Cache', icon: Compass },
       { id: 'office-cleaner', label: 'Office Clutter', icon: FileSpreadsheet },
       { id: 'evidence-remover', label: 'Deleted-File Wiper', icon: EyeOff },
@@ -92,7 +91,6 @@ export const PAGE_TO_HUB: Partial<Record<PageId, HubId>> = {
 
   'junk-cleaner': 'cleanup',
   'windows-cleaner': 'cleanup',
-  'privacy-debloater': 'cleanup',
   'browser-cleaner': 'cleanup',
   'office-cleaner': 'cleanup',
   'evidence-remover': 'cleanup',

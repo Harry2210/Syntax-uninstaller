@@ -21,6 +21,9 @@ import {
   LockedFileStatus,
   SpaceReport,
   SystemRestoreStatus,
+  TweakInfo,
+  DnsAdapter,
+  BenchResult,
 } from '../types';
 
 export function isTauriRuntime(): boolean {
@@ -599,6 +602,70 @@ export const api = {
     if (isTauriRuntime()) {
       await invokeTauri<void>('toggle_startup_item', { id, enabled });
     }
+  },
+
+  async getTweaks(): Promise<TweakInfo[]> {
+    if (isTauriRuntime()) {
+      try {
+        return await invokeTauri<TweakInfo[]>('get_tweaks');
+      } catch (err) {
+        console.warn('Tauri invoke error for get_tweaks:', err);
+      }
+    }
+    return [];
+  },
+
+  async applyTweak(id: string): Promise<string> {
+    if (!isTauriRuntime()) throw new Error('Tweaks require the desktop app.');
+    return await invokeTauri<string>('apply_tweak', { id });
+  },
+
+  async revertTweak(id: string): Promise<string> {
+    if (!isTauriRuntime()) throw new Error('Tweaks require the desktop app.');
+    return await invokeTauri<string>('revert_tweak', { id });
+  },
+
+  async getHostsBlockStatus(): Promise<boolean> {
+    if (!isTauriRuntime()) return false;
+    try {
+      return await invokeTauri<boolean>('get_hosts_block_status');
+    } catch {
+      return false;
+    }
+  },
+
+  async setHostsBlock(enable: boolean): Promise<string> {
+    if (!isTauriRuntime()) throw new Error('Requires the desktop app.');
+    return await invokeTauri<string>('set_hosts_block', { enable });
+  },
+
+  async getDnsAdapters(): Promise<DnsAdapter[]> {
+    if (!isTauriRuntime()) return [];
+    try {
+      return await invokeTauri<DnsAdapter[]>('get_dns_adapters');
+    } catch {
+      return [];
+    }
+  },
+
+  async setDns(adapter: string, primary: string, secondary: string): Promise<string> {
+    if (!isTauriRuntime()) throw new Error('Requires the desktop app.');
+    return await invokeTauri<string>('set_dns', { adapter, primary, secondary });
+  },
+
+  async revertDns(adapter: string): Promise<string> {
+    if (!isTauriRuntime()) throw new Error('Requires the desktop app.');
+    return await invokeTauri<string>('revert_dns', { adapter });
+  },
+
+  async flushDns(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invokeTauri<void>('flush_dns');
+  },
+
+  async runBenchmark(): Promise<BenchResult> {
+    if (!isTauriRuntime()) throw new Error('Requires the desktop app.');
+    return await invokeTauri<BenchResult>('run_benchmark');
   },
 
   async removeStartupItem(id: string, command: string): Promise<void> {

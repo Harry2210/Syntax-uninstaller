@@ -13,6 +13,7 @@ export type PageId =
   | 'process-manager'
   | 'software-updater'
   | 'context-menu'
+  | 'tweaks'
   // Cleanup
   | 'junk-cleaner'
   | 'windows-cleaner'
@@ -20,7 +21,6 @@ export type PageId =
   | 'office-cleaner'
   | 'evidence-remover'
   | 'secure-delete'
-  | 'privacy-debloater'
   // Tools
   | 'toolbox'
   | 'backup-manager'
@@ -93,6 +93,32 @@ export interface WinService {
   display_name: string;
   status: string;
   start_type: string;
+}
+
+export interface TweakInfo {
+  id: string;
+  category: string;
+  name: string;
+  description: string;
+  risk: 'low' | 'medium' | 'high' | string;
+  admin: boolean;
+  applied: boolean;
+  scope: string;
+}
+
+export interface DnsAdapter {
+  name: string;
+  guid: string;
+  dns: string;
+  saved_dns: string | null;
+}
+
+export interface BenchResult {
+  cpu_mops: number;
+  mem_mb_s: number;
+  disk_write_mb_s: number;
+  disk_read_mb_s: number;
+  total: number;
 }
 
 export interface ScheduledTaskItem {

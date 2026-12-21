@@ -20,6 +20,7 @@ use crate::modules::{
     startup::{self, StartupItem},
     system_info::{self, SystemSpecs},
     tools::{self, WinTool},
+    tweaks,
     uninstaller::{self, ProcessMatch},
     unlocker::{self, LockedFileStatus},
     windows_apps::{self, WindowsApp},
@@ -353,6 +354,82 @@ pub async fn launch_tool(command: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || tools::launch_tool(&command))
         .await
         .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+// --- WinTune tweaks (reversible, backed up first) ---
+
+#[tauri::command]
+pub async fn get_tweaks() -> Vec<tweaks::TweakInfo> {
+    tauri::async_runtime::spawn_blocking(tweaks::get_tweaks)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn apply_tweak(id: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::apply_tweak(&id))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn revert_tweak(id: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::revert_tweak(&id))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn get_hosts_block_status() -> bool {
+    tauri::async_runtime::spawn_blocking(tweaks::hosts_block_status)
+        .await
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+pub async fn set_hosts_block(enable: bool) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::set_hosts_block(enable))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn get_dns_adapters() -> Vec<tweaks::DnsAdapter> {
+    tauri::async_runtime::spawn_blocking(tweaks::get_dns_adapters)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn set_dns(
+    adapter: String,
+    primary: String,
+    secondary: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::set_dns(adapter, primary, secondary))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn revert_dns(adapter: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || tweaks::revert_dns(adapter))
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn flush_dns() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(tweaks::flush_dns)
+        .await
+        .map_err(|e| format!("Background task failed: {}", e))?
+}
+
+#[tauri::command]
+pub async fn run_benchmark() -> tweaks::BenchResult {
+    tauri::async_runtime::spawn_blocking(tweaks::run_benchmark)
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]
