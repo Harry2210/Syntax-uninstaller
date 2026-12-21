@@ -452,16 +452,35 @@ export const TweaksPage: React.FC<TweaksPageProps> = ({ onLogNotification }) => 
                         {d.description}
                       </div>
                     </div>
-                    <button
-                      onClick={() => toggleDebloat(d)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 ${
-                        d.is_shielded
-                          ? 'bg-cyan-600 hover:bg-cyan-500 text-white'
-                          : 'bg-card border border-border text-text-secondary'
-                      }`}
-                    >
-                      {d.is_shielded ? 'Shielded' : 'Off'}
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={d.is_shielded}
+                        title={
+                          d.is_shielded
+                            ? 'Protected - click to restore the Windows default'
+                            : 'Windows default - click to protect'
+                        }
+                        onClick={() => toggleDebloat(d)}
+                        className={`relative w-10 h-5 rounded-full transition-colors ${
+                          d.is_shielded ? 'bg-cyan-500' : 'bg-gray-500/60'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                            d.is_shielded ? 'translate-x-5' : ''
+                          }`}
+                        />
+                      </button>
+                      <span
+                        className={`text-[10px] font-semibold w-6 ${
+                          d.is_shielded ? 'text-cyan-400' : 'text-text-muted'
+                        }`}
+                      >
+                        {d.is_shielded ? 'On' : 'Off'}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>

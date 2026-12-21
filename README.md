@@ -1,7 +1,7 @@
 # Syntax Uninstaller
 
 > **"Uninstall Clean. Maintain Smart. Stay in Control."**  
-> **v1.2.0** · Product of [syntaxsphere](https://syntaxsphere.in)
+> **v1.2.1** · Product of [syntaxsphere](https://syntaxsphere.in)
 
 <p align="center">
   <img src="./public/logo.png" alt="Syntax Uninstaller Logo" width="128" />

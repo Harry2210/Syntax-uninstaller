@@ -1,6 +1,6 @@
 [package]
 name = "syntax-uninstaller"
-version = "1.2.0"
+version = "1.2.1"
 description = "Professional Windows software management and uninstallation suite"
 authors = ["Syntax Software Labs"]
 edition = "2021"
