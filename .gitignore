@@ -3,3 +3,6 @@ dist/
 src-tauri/target/
 *.log
 .DS_Store
+/Syntax-Uninstaller.exe
+/Syntax-Uninstaller-Setup.exe
+/WebView2Loader.dll
