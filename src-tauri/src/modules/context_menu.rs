@@ -205,11 +205,9 @@ pub fn delete_context_menu_item(registry_path: &str) -> Result<(), String> {
 
     let rel_path = &registry_path[5..];
     if is_system_context_handler(rel_path) {
-        return Err(
-            "Refused to delete a built-in Windows context menu entry. \
+        return Err("Refused to delete a built-in Windows context menu entry. \
              Uninstalling its owning application is the safe way to remove it."
-                .into(),
-        );
+            .into());
     }
     let last_slash = rel_path
         .rfind('\\')
@@ -262,8 +260,8 @@ fn is_system_context_handler(rel_path: &str) -> bool {
         let clsid = clsid.trim();
         if clsid.starts_with('{') {
             for server in ["InprocServer32", "LocalServer32"] {
-                if let Ok(server_key) = hkcr
-                    .open_subkey_with_flags(format!(r"CLSID\{}\{}", clsid, server), KEY_READ)
+                if let Ok(server_key) =
+                    hkcr.open_subkey_with_flags(format!(r"CLSID\{}\{}", clsid, server), KEY_READ)
                 {
                     if let Ok(module) = server_key.get_value::<String, _>("") {
                         if is_system_module(&module) {

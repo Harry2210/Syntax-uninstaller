@@ -368,8 +368,7 @@ pub fn is_protected_service_name(name: &str) -> bool {
 }
 
 pub fn manage_service(service_name: &str, action: &str) -> Result<(), String> {
-    if matches!(action, "stop" | "disable" | "restart") && is_protected_service_name(service_name)
-    {
+    if matches!(action, "stop" | "disable" | "restart") && is_protected_service_name(service_name) {
         return Err(format!(
             "Refused to {} the protected Windows service '{}'. \
              Disabling core services can prevent Windows from starting or break essential functionality.",

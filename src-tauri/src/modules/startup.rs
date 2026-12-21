@@ -524,7 +524,10 @@ pub fn remove_startup_entry(id: &str, command: &str) -> Result<(), String> {
         "explorer.exe",
         "userinit.exe",
     ];
-    if protected_words.iter().any(|word| command_lower.contains(word)) {
+    if protected_words
+        .iter()
+        .any(|word| command_lower.contains(word))
+    {
         return Err("Refused to remove a Windows or security startup entry.".to_string());
     }
 
@@ -544,7 +547,10 @@ pub fn remove_startup_entry(id: &str, command: &str) -> Result<(), String> {
         let approved_sub = parts[2];
         let value_name = parts[3];
         let (hive, run_path) = if is_machine && approved_sub.eq_ignore_ascii_case("Run32") {
-            (hklm, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run")
+            (
+                hklm,
+                r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run",
+            )
         } else if is_machine {
             (hklm, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run")
         } else {
@@ -558,7 +564,9 @@ pub fn remove_startup_entry(id: &str, command: &str) -> Result<(), String> {
             .get_value(value_name)
             .map_err(|_| "Startup entry no longer exists.".to_string())?;
         if !current.eq_ignore_ascii_case(command) {
-            return Err("Startup entry changed since it was reviewed; refresh and try again.".to_string());
+            return Err(
+                "Startup entry changed since it was reviewed; refresh and try again.".to_string(),
+            );
         }
         key.delete_value(value_name)
             .map_err(|e| format!("Could not remove startup entry: {}", e))?;
@@ -587,8 +595,7 @@ pub fn remove_startup_entry(id: &str, command: &str) -> Result<(), String> {
         if !path.exists() {
             return Err("Startup file no longer exists.".to_string());
         }
-        std::fs::remove_file(&path)
-            .map_err(|e| format!("Could not remove startup file: {}", e))?;
+        std::fs::remove_file(&path).map_err(|e| format!("Could not remove startup file: {}", e))?;
         return Ok(());
     }
 

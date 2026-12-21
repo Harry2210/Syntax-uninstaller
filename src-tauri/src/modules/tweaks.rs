@@ -48,11 +48,19 @@ struct TweakDef {
 }
 
 fn dword(path: &'static str, name: &'static str, v: u32) -> RegTarget {
-    RegTarget { path, name, value: RegValue::Dword(v) }
+    RegTarget {
+        path,
+        name,
+        value: RegValue::Dword(v),
+    }
 }
 
 fn sz(path: &'static str, name: &'static str, v: &'static str) -> RegTarget {
-    RegTarget { path, name, value: RegValue::Str(v) }
+    RegTarget {
+        path,
+        name,
+        value: RegValue::Str(v),
+    }
 }
 
 fn catalog() -> Vec<TweakDef> {
@@ -79,7 +87,11 @@ fn catalog() -> Vec<TweakDef> {
                     "VisualFXSetting",
                     2,
                 ),
-                sz(r"HKCU\Control Panel\Desktop\WindowMetrics", "MinAnimate", "0"),
+                sz(
+                    r"HKCU\Control Panel\Desktop\WindowMetrics",
+                    "MinAnimate",
+                    "0",
+                ),
             ],
         ),
         d(
@@ -550,11 +562,12 @@ pub fn revert_tweak(id: &str) -> Result<String, String> {
             Ok("Previous power plan restored".to_string())
         }
         "hibernate" => {
-            let enabled = rec
-                .get("enabled")
-                .and_then(|e| e.as_bool())
-                .unwrap_or(true);
-            run_hidden(if enabled { "powercfg /h on" } else { "powercfg /h off" })?;
+            let enabled = rec.get("enabled").and_then(|e| e.as_bool()).unwrap_or(true);
+            run_hidden(if enabled {
+                "powercfg /h on"
+            } else {
+                "powercfg /h off"
+            })?;
             Ok("Hibernation restored".to_string())
         }
         _ => {
@@ -603,8 +616,8 @@ pub fn hosts_block_status() -> bool {
 
 pub fn set_hosts_block(enable: bool) -> Result<String, String> {
     let path = hosts_path();
-    let current = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Cannot read hosts file: {e}"))?;
+    let current =
+        std::fs::read_to_string(&path).map_err(|e| format!("Cannot read hosts file: {e}"))?;
     if enable {
         if current.contains(HOSTS_BEGIN) {
             return Ok("Already blocked".to_string());
@@ -712,7 +725,12 @@ pub fn get_dns_adapters() -> Vec<DnsAdapter> {
             .and_then(|r| r.get("original"))
             .and_then(|o| o.as_str())
             .map(|s| s.to_string());
-        out.push(DnsAdapter { name, guid, dns, saved_dns });
+        out.push(DnsAdapter {
+            name,
+            guid,
+            dns,
+            saved_dns,
+        });
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -870,7 +888,6 @@ pub fn run_benchmark() -> BenchResult {
     }
     let _ = std::fs::remove_file(&path);
 
-    r.total = r.cpu_mops + r.mem_mb_s / 100.0
-        + (r.disk_write_mb_s + r.disk_read_mb_s) / 20.0;
+    r.total = r.cpu_mops + r.mem_mb_s / 100.0 + (r.disk_write_mb_s + r.disk_read_mb_s) / 20.0;
     r
 }

@@ -258,7 +258,10 @@ pub fn remove_windows_app(package_full_name: &str) -> Result<(), String> {
         ));
     }
 
-    let script = format!("Remove-AppxPackage -Package {}", winproc::ps_string(package));
+    let script = format!(
+        "Remove-AppxPackage -Package {}",
+        winproc::ps_string(package)
+    );
 
     winproc::powershell(&script, Duration::from_secs(120))
         .map(|_| ())

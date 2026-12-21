@@ -485,8 +485,10 @@ pub fn scan_application_leftovers(
                                 let prefix_hit = folder_low == norm_token
                                     || (!is_program_files_root
                                         && (folder_low.starts_with(&format!("{}_", norm_token))
-                                            || folder_low.starts_with(&format!("{}-", norm_token))
-                                            || folder_low.starts_with(&format!("{} ", norm_token))
+                                            || folder_low
+                                                .starts_with(&format!("{}-", norm_token))
+                                            || folder_low
+                                                .starts_with(&format!("{} ", norm_token))
                                             || folder_low
                                                 .starts_with(&format!("{}.", norm_token))));
                                 let sift_dist = if !prefix_hit
@@ -1866,10 +1868,7 @@ fn apply_collision_guards(
             item.selected = false;
             item.eligible_for_deletion = false;
             item.confidence = item.confidence.min(0.45);
-            item.reason = format!(
-                "{} (Shared vendor folder for {})",
-                item.reason, publisher
-            );
+            item.reason = format!("{} (Shared vendor folder for {})", item.reason, publisher);
             continue;
         }
 
@@ -2114,7 +2113,10 @@ fn scan_owned_scheduled_tasks(install_location: &str) -> Vec<LeftoverItem> {
 }
 
 fn ownership_root(reason: &str) -> Option<String> {
-    reason.split("OwnedRoot=").nth(1).and_then(normalized_owned_root)
+    reason
+        .split("OwnedRoot=")
+        .nth(1)
+        .and_then(normalized_owned_root)
 }
 
 fn parse_task_identity(identity: &str) -> Option<(&str, &str)> {
@@ -2151,7 +2153,10 @@ fn remove_owned_scheduled_task(
     reason: &str,
 ) -> Result<(), String> {
     let root = ownership_root(reason).ok_or_else(|| "missing ownership proof".to_string())?;
-    if task_path.to_ascii_lowercase().starts_with(r"\microsoft\windows") {
+    if task_path
+        .to_ascii_lowercase()
+        .starts_with(r"\microsoft\windows")
+    {
         return Err("protected Windows scheduled-task path".to_string());
     }
     let script = format!(
@@ -2368,7 +2373,14 @@ pub fn is_safe_to_touch(path: &Path) -> bool {
         format!(r"{}\programdata\package cache", sys_drive),
         format!(r"{}\programdata\windows defender", sys_drive),
         format!(r"{}\programdata\regid.", sys_drive),
-        format!(r"{}\packages", std::env::var("LOCALAPPDATA").unwrap_or_default().to_lowercase().trim_end_matches('\\').to_string()),
+        format!(
+            r"{}\packages",
+            std::env::var("LOCALAPPDATA")
+                .unwrap_or_default()
+                .to_lowercase()
+                .trim_end_matches('\\')
+                .to_string()
+        ),
     ];
 
     for f in &forbidden_prefixes {
@@ -2588,10 +2600,15 @@ pub fn remove_leftovers_safely(items: &[LeftoverItem]) -> (usize, u64, Vec<Strin
                 }
             }
             "ScheduledTask" => {
-                let Some((task_path, task_name)) = item.path.strip_prefix("ScheduledTask:")
+                let Some((task_path, task_name)) = item
+                    .path
+                    .strip_prefix("ScheduledTask:")
                     .and_then(parse_task_identity)
                 else {
-                    errors.push(format!("Scheduled task '{}': invalid candidate identity", item.path));
+                    errors.push(format!(
+                        "Scheduled task '{}': invalid candidate identity",
+                        item.path
+                    ));
                     continue;
                 };
                 match remove_owned_scheduled_task(task_path, task_name, &item.reason) {
