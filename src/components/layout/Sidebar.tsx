@@ -112,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectPage,
 }) => {
   return (
-    <aside className="w-56 h-full bg-sidebar border-r border-border flex flex-col select-none flex-shrink-0 p-3 py-4 z-20">
+    <aside className="w-56 h-full bg-sidebar border-r border-border flex flex-col select-none flex-shrink-0 p-3 py-4 z-20 overflow-y-auto">
       {NAV_CATEGORIES.map((cat) => {
         const catIcon = cat.icon;
         const catPages = cat.pages;
