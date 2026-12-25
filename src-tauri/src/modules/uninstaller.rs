@@ -658,7 +658,8 @@ pub fn execute_uninstaller_command_with_options(
 }
 
 /// Runs an uninstaller with silent flags, waits for completion, verifies the app
-/// is actually gone, and falls back to force removal if needed. Returns a detailed
+/// is actually gone, then aggressively removes ALL remaining registry keys, files,
+/// folders, shortcuts, and traces related to the application. Returns a detailed
 /// UninstallResult.
 pub fn verify_and_complete_uninstall(
     cmd_string: &str,
@@ -669,7 +670,7 @@ pub fn verify_and_complete_uninstall(
     let mut reboot_required = false;
     let mut leftovers_removed = 0usize;
     let mut bytes_freed = 0u64;
-    let mut install_dir_removed = false;
+    let mut removed_from_registry = false;
 
     stages.push(format!("Scanning running processes for '{}'", app_name));
 
@@ -686,68 +687,68 @@ pub fn verify_and_complete_uninstall(
         ));
     }
 
-    // Step 2: Run the official uninstaller or force-remove
-    let removed_from_registry = if cmd_string.trim().is_empty() {
+    // Step 2: Run the official uninstaller silently FIRST
+    let uninstaller_ran = !cmd_string.trim().is_empty();
+    if uninstaller_ran {
         stages.push(format!(
-            "No registered uninstaller for '{}'; using force removal",
+            "Running official silent uninstaller for '{}'",
             app_name
         ));
-        let (removed, freed) = force_uninstall_app(app_name, install_location)?;
-        install_dir_removed = true;
-        leftovers_removed = removed;
-        bytes_freed = freed;
-        stages.push(format!(
-            "Force-removed '{}': {} items, {} bytes freed",
-            app_name, removed, freed
-        ));
-        removed > 0
-    } else {
-        stages.push(format!(
-            "Running silent uninstaller for '{}'",
-            app_name
-        ));
-        let code = execute_uninstaller_command_with_options(cmd_string, true, false)?;
+        let _code = execute_uninstaller_command_with_options(cmd_string, true, false)?;
 
         // Cooldown for filesystem/registry changes to settle
-        std::thread::sleep(Duration::from_millis(500));
+        std::thread::sleep(Duration::from_millis(800));
 
         // Wait for detached temp uninstaller processes
-        wait_for_temp_uninstaller(Duration::from_secs(8));
+        wait_for_temp_uninstaller(Duration::from_secs(10));
 
-        // Verify the app is actually gone from the registry
+        // Check if app is still registered after official uninstaller
         if is_app_still_installed(app_name) {
             crate::log_line(
                 "app.log",
                 &format!(
-                    "Uninstaller exited with code {} but '{}' is still registered; falling back to force removal",
-                    code, app_name
+                    "Official uninstaller exited but '{}' still registered; proceeding to force removal",
+                    app_name
                 ),
             );
             stages.push(format!(
-                "Uninstaller exit code {} but app still registered; force-removing",
-                code
+                "Official uninstaller finished; app still registered, force-removing registry..."
             ));
-            let (removed, freed) = force_uninstall_app(app_name, install_location)?;
-            install_dir_removed = true;
-            leftovers_removed = removed;
-            bytes_freed = freed;
-            stages.push(format!(
-                "Force fallback for '{}': {} items removed, {} bytes freed",
-                app_name, removed, freed
-            ));
-            removed > 0
         } else {
             stages.push(format!(
-                "Uninstaller completed successfully (exit code {}); '{}' removed from registry",
-                code, app_name
+                "Official uninstaller completed; '{}' removed from Add/Remove Programs",
+                app_name
             ));
-            true
+            removed_from_registry = true;
         }
-    };
+    } else {
+        stages.push(format!(
+            "No registered uninstaller for '{}'; proceeding to force removal",
+            app_name
+        ));
+    }
 
-    // Step 3: Deep leftover scan (Aggressive)
+    // Step 3: Force remove registry entries and install directory (always run
+    // after official uninstaller to catch anything it missed)
     stages.push(format!(
-        "Scanning for leftovers of '{}' (Aggressive)",
+        "Force-cleaning registry entries and install directory for '{}'",
+        app_name
+    ));
+    let (force_removed, force_freed) = force_uninstall_app(app_name, install_location)?;
+    if force_removed > 0 {
+        removed_from_registry = true;
+    }
+    let install_dir_removed = true; // force_uninstall_app always handles directory on success
+    leftovers_removed += force_removed;
+    bytes_freed += force_freed;
+    stages.push(format!(
+        "Force-removed {} registry/install items, {} bytes freed",
+        force_removed, force_freed
+    ));
+
+    // Step 4: Aggressive deep leftover scan - finds ALL remaining traces
+    stages.push(format!(
+        "Scanning for ALL leftover traces of '{}' (Aggressive)",
         app_name
     ));
     let publisher = get_app_publisher(app_name);
@@ -773,6 +774,18 @@ pub fn verify_and_complete_uninstall(
         }
     } else {
         stages.push("No leftover items found".to_string());
+    }
+
+    // Step 5: Final verification - confirm app is fully gone
+    let still_installed = is_app_still_installed(app_name);
+    if still_installed {
+        stages.push(format!(
+            "WARNING: '{}' may still have registry traces remaining", app_name
+        ));
+    } else {
+        stages.push(format!(
+            "'{}' completely uninstalled - no registry traces found", app_name
+        ));
     }
 
     Ok(UninstallResult {
