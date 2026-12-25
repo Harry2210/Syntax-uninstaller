@@ -1,13 +1,13 @@
 {
     "version":  "1.2.1",
     "name":  "Syntax Uninstaller",
-    "notes":  "Debloat items now use a clear On/Off toggle. Includes Tweak Windows: reversible tweaks, power plan, hibernation, DNS presets, hosts-file telemetry blocker and benchmark.",
-    "pub_date":  "2026-12-21T00:00:00Z",
+    "notes":  "Complete uninstall fix: graceful process termination, always-silent uninstaller execution, post-uninstall verification with force fallback, force removal for broken uninstallers, real-time progress events, reorganized sidebar.",
+    "pub_date":  "2026-12-25T00:00:00Z",
     "platforms":  {
                       "windows-x86_64":  {
                                              "url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.1/Syntax.Uninstaller_1.2.1_x64-setup.exe",
-                                             "sha256":  "AD093FDC300A654E10436940C7162AD055243D1556381DA38BE82D236BA53576",
-                                             "size":  3408809
+                                             "sha256":  "cf3a5f1f558fc9d1fbf8383c241b9264d6ce0c081b4b9a937fc30bdd622c239d",
+                                             "size":  36934357
                                          }
-                  }
+                   }
 }
