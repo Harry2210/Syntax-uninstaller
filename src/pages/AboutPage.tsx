@@ -18,7 +18,7 @@ export const AboutPage: React.FC = () => {
               Syntax Uninstaller
             </h2>
             <span className="text-xs px-2.5 py-0.5 rounded-md bg-primary/15 text-primary border border-primary/30 font-mono font-medium">
-              v1.1.2
+              v1.2.2
             </span>
           </div>
 

@@ -1,13 +1,13 @@
 {
-    "version":  "1.2.1",
+    "version":  "1.2.2",
     "name":  "Syntax Uninstaller",
-    "notes":  "Complete uninstall fix: graceful process termination, always-silent uninstaller execution, post-uninstall verification with force fallback, force removal for broken uninstallers, real-time progress events, reorganized sidebar.",
+    "notes":  "Collapsible sidebar categories, batch uninstall in Installed Apps, About button fix, custom NSIS installer icon.",
     "pub_date":  "2026-12-25T00:00:00Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.1/Syntax.Uninstaller_1.2.1_x64-setup.exe",
-                                             "sha256":  "cf3a5f1f558fc9d1fbf8383c241b9264d6ce0c081b4b9a937fc30bdd622c239d",
-                                             "size":  36934357
+                                             "url":  "https://github.com/Harry2210/Syntax-uninstaller/releases/download/v1.2.2/Syntax.Uninstaller_1.2.1_x64-setup.exe",
+                                             "sha256":  "18833ef98a443a1a523c863bb65c7f26c6d2168625f54f0dee7acbeb21ea480a",
+                                             "size":  37102850
                                          }
                    }
 }
