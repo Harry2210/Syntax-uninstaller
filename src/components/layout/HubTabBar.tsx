@@ -2,8 +2,6 @@ import React from 'react';
 import { PageId } from '../../types';
 import {
   Layers,
-  Zap,
-  CheckSquare,
   Crosshair,
   Trash2,
   Sparkles,
@@ -38,8 +36,7 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
     subtitle: 'Complete application removal and surgical leftover cleanup',
     tabs: [
       { id: 'all-programs', label: 'Installed Apps', icon: Layers },
-      { id: 'multiple-uninstall', label: 'Batch Uninstall', icon: CheckSquare },
-      { id: 'forced-uninstall', label: 'Stuck Apps', icon: Zap },
+      { id: 'forced-uninstall', label: 'Stuck Apps', icon: ShieldAlert },
       { id: 'hunter-mode', label: 'Hunter Mode', icon: Crosshair },
       { id: 'installation-monitor', label: 'Install Monitor', icon: Activity },
     ],
@@ -81,7 +78,6 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
 
 export const PAGE_TO_HUB: Partial<Record<PageId, HubId>> = {
   'all-programs': 'uninstaller',
-  'multiple-uninstall': 'uninstaller',
   'forced-uninstall': 'uninstaller',
   'hunter-mode': 'uninstaller',
   'installation-monitor': 'uninstaller',

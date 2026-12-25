@@ -216,6 +216,8 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
   const [uninstallSteps, setUninstallSteps] = useState<UninstallationStep[]>([]);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [canCloseProgress, setCanCloseProgress] = useState(false);
+  const [selectedApps, setSelectedApps] = useState<Set<string>>(new Set());
+  const [batchUninstalling, setBatchUninstalling] = useState(false);
 
   // Real-time uninstall progress from backend
   const {
@@ -260,6 +262,63 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
       return 0;
     });
   }, [apps, search, sortOption]);
+
+  const toggleSelect = (id: string) => {
+    const next = new Set(selectedApps);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedApps(next);
+  };
+
+  const toggleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedApps(new Set(filteredInstalledApps.map((a) => a.id)));
+    } else {
+      setSelectedApps(new Set());
+    }
+  };
+
+  const isAllSelected = filteredInstalledApps.length > 0 && filteredInstalledApps.every((a) => selectedApps.has(a.id));
+
+  const handleBatchUninstall = async () => {
+    const selectedAppsList = filteredInstalledApps.filter((a) => selectedApps.has(a.id));
+    if (selectedAppsList.length === 0) return;
+
+    setBatchUninstalling(true);
+    setSelectedApps(new Set());
+
+    try {
+      for (let i = 0; i < selectedAppsList.length; i++) {
+        const app = selectedAppsList[i];
+        setActiveAppName(app.name);
+
+        const steps: UninstallationStep[] = [
+          { title: 'Uninstalling', description: `(${i + 1}/${selectedAppsList.length}) ${app.name}`, state: 'in-progress' },
+        ];
+        setUninstallSteps(steps);
+        setCurrentStepIndex(0);
+
+        const uninstallCmd = app.uninstall_string || app.quiet_uninstall_string;
+        if (!uninstallCmd || uninstallCmd.trim().length === 0) {
+          await api.forceUninstall(app.name, app.install_location);
+        } else {
+          await api.runUninstaller(uninstallCmd, app.name, app.install_location);
+        }
+
+        setUninstallSteps((prev) =>
+          prev.map((s) => ({ ...s, state: 'completed' }))
+        );
+      }
+
+      onLogNotification('Batch Uninstall Complete', `Processed ${selectedAppsList.length} applications.`, 'success');
+      onRefresh();
+    } catch (err: any) {
+      onLogNotification('Batch Uninstall Error', err?.message || String(err), 'error');
+    } finally {
+      setBatchUninstalling(false);
+      setSelectedApps(new Set());
+    }
+  };
 
   // Filter & Sort for Windows Store Apps
   const filteredWindowsApps = useMemo(() => {
@@ -532,6 +591,45 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
         )}
       </div>
 
+      {/* Batch Uninstall Toolbar */}
+      {activeTab === 'installed' && selectedApps.size > 0 && (
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 flex items-center justify-between gap-4 animate-fade-in">
+          <div className="flex items-center space-x-3">
+            <Trash2 className="w-4 h-4 text-rose-500" />
+            <div>
+              <h4 className="text-sm font-bold text-text-primary">{selectedApps.size} app(s) selected</h4>
+              <p className="text-xs text-text-muted">Batch uninstall will run sequentially</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setSelectedApps(new Set())}
+              className="flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface transition-colors"
+            >
+              <X className="w-3 h-3" />
+              <span>Clear</span>
+            </button>
+            <button
+              onClick={handleBatchUninstall}
+              disabled={batchUninstalling}
+              className="flex items-center space-x-2 px-4 py-2.5 bg-rose-500 hover:bg-rose-600 disabled:opacity-50 text-white font-bold rounded-xl transition-colors shadow-lg shadow-rose-500/30"
+            >
+              {batchUninstalling ? (
+                <span className="flex items-center space-x-1">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Uninstalling...</span>
+                </span>
+              ) : (
+                <span>
+                  <Trash2 className="w-3 h-3" />
+                  <span>Uninstall Selected</span>
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Loading state */}
       {isCurrentListLoading && (
         <div className="bg-card border border-border rounded-2xl p-12 flex flex-col items-center justify-center space-y-3">
@@ -564,12 +662,21 @@ export const AllProgramsPage: React.FC<AllProgramsPageProps> = ({
         <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border shadow-sm">
           {filteredInstalledApps.map((app) => {
             const sizeMb = app.estimated_size_kb > 0 ? (app.estimated_size_kb / 1024).toFixed(1) : null;
+            const isSelected = selectedApps.has(app.id);
 
             return (
               <div
                 key={app.id}
-                className="p-4 flex items-center justify-between hover:bg-surface/60 transition-colors gap-4"
+                className={`p-4 flex items-center justify-between hover:bg-surface/60 transition-colors gap-4 ${isSelected ? 'bg-primary/10 border border-primary/40 rounded-xl' : ''}`}
               >
+                {/* Select Checkbox */}
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  onChange={() => toggleSelect(app.id)}
+                  className="w-4 h-4 rounded border-border text-primary focus:ring-0"
+                />
+
                 {/* Left: Authentic Logo + Clean Name + Publisher */}
                 <div className="flex items-center space-x-3.5 min-w-0 flex-1">
                   <ApplicationIcon

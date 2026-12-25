@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PageId } from '../../types';
 import {
   Layers,
@@ -13,7 +13,6 @@ import {
   Zap,
   Crosshair,
   Activity,
-  Database,
   Sparkles,
   Compass,
   FileSpreadsheet,
@@ -24,7 +23,8 @@ import {
   Clock,
   History,
   Unlock,
-  Activity as Pulse,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -57,7 +57,6 @@ const NAV_CATEGORIES: NavCategory[] = [
     iconColor: 'text-[#A78BFA]',
     pages: [
       { id: 'all-programs', label: 'Installed Apps', desc: 'Remove desktop programs cleanly', icon: Layers, iconColor: 'text-[#A78BFA]' },
-      { id: 'multiple-uninstall', label: 'Batch Uninstall', desc: 'Remove multiple programs sequentially', icon: Zap, iconColor: 'text-[#FBBF24]' },
       { id: 'forced-uninstall', label: 'Stuck Apps', desc: 'Force-remove broken uninstallers', icon: ShieldAlert, iconColor: 'text-[#EF4444]' },
       { id: 'hunter-mode', label: 'Hunter Mode', desc: 'Target running processes for removal', icon: Crosshair, iconColor: 'text-[#8B5CF6]' },
       { id: 'installation-monitor', label: 'Install Monitor', desc: 'Track what installers change', icon: Activity, iconColor: 'text-[#22D3EE]' },
@@ -111,55 +110,75 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentPage,
   onSelectPage,
 }) => {
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(['uninstaller']));
+
+  const toggleCategory = (catId: string) => {
+    setExpandedCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(catId)) {
+        next.delete(catId);
+      } else {
+        next.add(catId);
+      }
+      return next;
+    });
+  };
+
+  const isExpanded = (catId: string) => expandedCategories.has(catId);
+
   return (
     <aside className="w-56 h-full bg-sidebar border-r border-border flex flex-col select-none flex-shrink-0 p-3 py-4 z-20 overflow-y-auto">
       {NAV_CATEGORIES.map((cat) => {
         const catIcon = cat.icon;
         const catPages = cat.pages;
         const hasActive = catPages.some((p) => currentPage === p.id);
+        const expanded = isExpanded(cat.id);
 
         const CatIcon = cat.icon;
+        const ChevronIcon = expanded ? ChevronUp : ChevronDown;
 
         return (
-          <div key={cat.id} className="mb-4">
-            {/* Category Header */}
+          <div key={cat.id} className="mb-3">
+            {/* Category Header - Clickable to toggle */}
             <button
-              onClick={() => {}}
-              className="w-full flex items-center space-x-2 px-2 py-1.5 text-xs font-semibold text-text-muted uppercase tracking-wider transition-colors hover:text-text-primary"
-              disabled
+              onClick={() => toggleCategory(cat.id)}
+              className="w-full flex items-center space-x-2 px-2 py-2 text-xs font-semibold text-text-muted uppercase tracking-wider transition-colors hover:text-text-primary hover:bg-surface/30 rounded-lg"
             >
               <CatIcon className={`w-3 h-3 ${cat.iconColor}`} />
-              <span>{cat.label}</span>
+              <span className="flex-1">{cat.label}</span>
+              <ChevronIcon className={`w-3 h-3 ${cat.iconColor}`} />
             </button>
 
-            {/* Pages in Category */}
-            <div className="space-y-0.5 ml-2 mt-1">
-              {catPages.map((page) => {
-                const Icon = page.icon;
-                const isActive = currentPage === page.id;
-                return (
-                  <button
-                    key={page.id}
-                    onClick={() => onSelectPage(page.id)}
-                    className={`w-full text-left px-3 py-2 rounded-lg flex items-center space-x-2 transition-colors border ${
-                      isActive
-                        ? 'bg-gradient-to-r from-primary/15 to-secondary/15 border-primary/40 text-primary'
-                        : 'bg-transparent border-transparent hover:bg-surface text-text-secondary hover:text-text-primary'
-                    }`}
-                  >
-                    <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${page.iconColor}`} />
-                    <div className="min-w-0 flex-1">
-                      <div className={`text-xs font-medium truncate ${isActive ? 'text-primary' : 'text-text-primary'}`}>
-                        {page.label}
+            {/* Pages in Category - Only show when expanded */}
+            {expanded && (
+              <div className="space-y-0.5 ml-2 mt-1">
+                {catPages.map((page) => {
+                  const Icon = page.icon;
+                  const isActive = currentPage === page.id;
+                  return (
+                    <button
+                      key={page.id}
+                      onClick={() => onSelectPage(page.id)}
+                      className={`w-full text-left px-3 py-2 rounded-lg flex items-center space-x-2 transition-colors border ${
+                        isActive
+                          ? 'bg-gradient-to-r from-primary/15 to-secondary/15 border-primary/40 text-primary'
+                          : 'bg-transparent border-transparent hover:bg-surface/50 text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${page.iconColor}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className={`text-xs font-medium truncate ${isActive ? 'text-primary' : 'text-text-primary'}`}>
+                          {page.label}
+                        </div>
+                        <div className="text-[9px] text-text-muted truncate mt-0.5">
+                          {page.desc}
+                        </div>
                       </div>
-                      <div className="text-[9px] text-text-muted truncate mt-0.5">
-                        {page.desc}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         );
       })}
