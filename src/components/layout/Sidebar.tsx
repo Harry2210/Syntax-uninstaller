@@ -61,7 +61,6 @@ const NAV_CATEGORIES: NavCategory[] = [
       { id: 'forced-uninstall', label: 'Stuck Apps', desc: 'Force-remove broken uninstallers', icon: ShieldAlert, iconColor: 'text-[#EF4444]' },
       { id: 'hunter-mode', label: 'Hunter Mode', desc: 'Target running processes for removal', icon: Crosshair, iconColor: 'text-[#8B5CF6]' },
       { id: 'installation-monitor', label: 'Install Monitor', desc: 'Track what installers change', icon: Activity, iconColor: 'text-[#22D3EE]' },
-      { id: 'logs-database', label: 'Removal Logs', desc: 'View audit history of removals', icon: Database, iconColor: 'text-[#64748B]' },
     ],
   },
   {

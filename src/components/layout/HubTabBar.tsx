@@ -5,7 +5,6 @@ import {
   Zap,
   CheckSquare,
   Crosshair,
-  Database,
   Trash2,
   Sparkles,
   Compass,
@@ -43,7 +42,6 @@ export const HUB_CONFIG: Record<HubId, { title: string; subtitle: string; tabs: 
       { id: 'forced-uninstall', label: 'Stuck Apps', icon: Zap },
       { id: 'hunter-mode', label: 'Hunter Mode', icon: Crosshair },
       { id: 'installation-monitor', label: 'Install Monitor', icon: Activity },
-      { id: 'logs-database', label: 'Removal Logs', icon: Database },
     ],
   },
   cleanup: {
